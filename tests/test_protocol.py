@@ -39,6 +39,41 @@ class ProtocolTest(unittest.TestCase):
         self.send('connection', {'connectionState':'ONLINE'})
         self.send('state', self.state)
 
+    def test_pudu_t300_prefixed_topics_and_firmware_header(self):
+        topics = {
+            'connection':'VDA/V2.0.0/T300/001/robot/connection',
+            'state':'VDA/V2.0.0/T300/001/robot/state',
+            'visualization':'VDA/V2.0.0/T300/001/robot/visualization',
+            'instantActions':'VDA/V2.0.0/T300/001/robot/instantActions',
+        }
+        cfg = replace(self.cfg, topics=topics, write_confirmed=False)
+        model = Telemetry(cfg, lambda:self.now, lambda:self.now)
+        model.mqtt = model.subscribed = True
+        stamp = datetime.fromtimestamp(self.now,timezone.utc).isoformat()
+        identity = {'manufacturer':'T300','serialNumber':'001','timestamp':stamp,
+                    'version':'1.0.23.189128f@dev_v1'}
+        connection = {**identity,'headerId':40,'connectionState':'ONLINE'}
+        state = {**identity,'headerId':64,'operatingMode':'AUTOMATIC','driving':False,'paused':False,
+                 'orderId':'','lastNodeId':None,
+                 'batteryState':{'batteryCharge':78,'charging':False},
+                 'forkState':{'forkHeight':0},
+                 'safetyState':{'eStop':'MANUAL','fieldViolation':False},
+                 'errors':[],'nodeStates':[],'edgeStates':[],
+                 'actionStates':[{'actionType':'drop','actionId':'drop-observado',
+                                  'actionStatus':'FINISHED','actionDescription':'','resultDescription':''}],
+                 'agvPosition':{'x':0.0389,'y':-0.0389,'theta':-0.0359,
+                                'positionInitialized':True,'mapId':'mapa-observado'}}
+        visualization = {**identity,'headerId':259,'agvPosition':state['agvPosition']}
+        self.assertIsNone(model.accept(topics['connection'],connection,received=self.now))
+        self.assertIsNone(model.accept(topics['state'],state,received=self.now))
+        self.assertIsNone(model.accept(topics['visualization'],visualization,received=self.now))
+        self.assertTrue(model.robot_online)
+        self.assertEqual(model.state['batteryState']['batteryCharge'],78)
+        self.assertEqual(model.state['operatingMode'],'AUTOMATIC')
+        self.assertEqual(model.pose['mapId'],'mapa-observado')
+        self.assertEqual(model.guard('pick'), 'Perfil de escritura pendiente de confirmar.')
+        self.assertFalse(cfg.write_confirmed)
+
     def test_manual_profile(self):
         for kind in ('pick','drop'):
             p=action_payload(self.cfg,kind,12)
@@ -83,10 +118,16 @@ class ProtocolTest(unittest.TestCase):
     def test_safety(self):
         self.online()
         for overrides in ({'operatingMode':'MANUAL'},{'driving':True},{'paused':True},
-                          {'batteryState':{'charging':True}}, {'safetyState':{'eStop':'MANUAL','fieldViolation':False}},
-                          {'safetyState':{'eStop':'NONE','fieldViolation':True}}, {'nodeStates':[{}]},
+                          {'batteryState':{'charging':True}},
+                          {'safetyState':{'eStop':'AUTOACK','fieldViolation':False}},
+                          {'safetyState':{'eStop':'REMOTE','fieldViolation':False}},
+                          {'safetyState':{'eStop':'NONE','fieldViolation':True}},
+                          {'safetyState':{'eStop':'MANUAL','fieldViolation':True}}, {'nodeStates':[{}]},
                           {'actionStates':[{'actionStatus':'RUNNING'}]}, {'errors':[{'errorLevel':'FATAL'}]}, {'errors':None}):
             self.send('state',{**self.state,**overrides}); self.assertTrue(self.m.guard(),overrides)
+        self.send('state',{**self.state,'safetyState':{'eStop':'MANUAL','fieldViolation':False}})
+        self.assertFalse(self.m.guard('pick'))
+        self.assertFalse(self.m.guard('drop'))
         self.send('state',self.state); self.assertFalse(self.m.guard())
 
     def test_confirmation_and_lock(self):

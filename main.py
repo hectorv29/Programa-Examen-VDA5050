@@ -414,7 +414,10 @@ class App:
         self.resolve.set_enabled(can_resolve)
         safety=obj(s.get('safetyState')); errors=records(s.get('errors'))
         complete = isinstance(s.get('errors'),list) and len(errors)==len(s['errors'])
-        self.safety.configure(text='E-stop: '+str(safety.get('eStop','—'))+'  |  Campo: '+('Ocupado' if safety.get('fieldViolation') is True else 'Libre' if safety.get('fieldViolation') is False else '—')+'\nErrores: '+(str(len(errors)) if complete else '—'))
+        estop=safety.get('eStop','—')
+        estop_label={'MANUAL':'MANUAL · control en manual','AUTOACK':'AUTOACK · parada activa',
+                     'REMOTE':'REMOTE · parada activa','NONE':'NONE · parada inactiva'}.get(estop,str(estop))
+        self.safety.configure(text='Parada de emergencia: '+estop_label+'  |  Campo: '+('Ocupado' if safety.get('fieldViolation') is True else 'Libre' if safety.get('fieldViolation') is False else '—')+'\nErrores: '+(str(len(errors)) if complete else '—'))
         fingerprint=repr(errors) if s else None
         if fingerprint!=self.last_errors:
             self.last_errors=fingerprint

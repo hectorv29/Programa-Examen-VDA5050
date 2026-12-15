@@ -370,10 +370,10 @@ class Telemetry:
         if mode != 'AUTOMATIC': return 'El modo actual no admite órdenes.'
         if self.pending and not ignore_pending: return 'Hay una acción pendiente de confirmar.'
         safety = obj(s.get('safetyState'))
-        if safety.get('eStop') in ('AUTOACK','MANUAL','REMOTE'):
+        if safety.get('eStop') in ('AUTOACK','REMOTE'):
             return 'Parada de emergencia activa.'
         if safety.get('fieldViolation') is True: return 'Campo de protección ocupado.'
-        if safety.get('eStop') != 'NONE' or safety.get('fieldViolation') is not False:
+        if safety.get('eStop') not in ('NONE','MANUAL') or safety.get('fieldViolation') is not False:
             return 'Telemetría de seguridad incompleta.'
         battery = obj(s.get('batteryState'))
         if battery.get('charging') is True: return 'El robot está cargando.'

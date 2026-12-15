@@ -38,7 +38,7 @@ Si falta `main.py` o `config.ini`, recupera el archivo del proyecto. Si falta Pa
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 ```
 
-Las 79 pruebas (64 de protocolo anteriores, 10 de presentación y 5 de botones) se ejecutan sin abrir sockets. Los cinco últimos casos crean una ventana local y ejercitan los botones nativos sin iniciar MQTT ni usar la configuración privada.
+Las 80 pruebas (65 de protocolo, 10 de presentación y 5 de botones) se ejecutan sin abrir sockets. Los cinco últimos casos crean una ventana local y ejercitan los botones nativos sin iniciar MQTT ni usar la configuración privada.
 
 Para revisar la ventana desconectada, el siguiente arranque omite la conexión automática. Deja sin pulsar «Conectar MQTT» durante la revisión.
 
@@ -56,12 +56,14 @@ El arranque normal intenta conectar automáticamente con el broker. Antes de abr
 
 ## Perfil de comunicación
 
+La escucha temporal `#` autorizada por el profesor identificó el prefijo real `VDA/V2.0.0/T300/001/robot/`. La configuración privada e ignorada por Git sobrescribe los topics de lectura y anota `instantActions` como destino candidato. El robot informa `operatingMode=AUTOMATIC` y `eStop=MANUAL`. Según VDA 5050, `MANUAL` requiere reconocimiento de la parada en el vehículo; el profesor indica que el T300 reporta ese valor normalmente. La interfaz identifica la seguridad como no confirmada y conserva el bloqueo hasta que PUDU confirme una señal fiable del estado físico.
+
 | Parámetro | Configuración distribuida | Evidencia |
 |---|---|---|
 | Broker | `10.10.70.180:1883` por TCP | Indicado por el profesor |
 | Fabricante y serie | `T300` y `001` | Ejemplo de la p. 2 |
-| Lectura | `robot/connection`, `robot/state`, `robot/visualization` | Ejemplos de la p. 2 |
-| Escritura | `robot/instantActions` | Provisional y bloqueada |
+| Lectura real observada | `VDA/V2.0.0/T300/001/robot/connection`, `/state`, `/visualization` | Escucha autorizada del T300 asignado; sobrescrita localmente |
+| Escritura esperada | `VDA/V2.0.0/T300/001/robot/instantActions` | Candidata; destino y ACL por confirmar. `write_confirmed=false` |
 | Caducidad de conexión, estado y posición | 75 s cada una | Límites locales configurables |
 | Resultado de una acción | 90 s | Límite local configurable |
 
@@ -81,7 +83,7 @@ Para habilitar el perfil ya verificado, el archivo **privado** debe declarar exp
 | `[topics]` | `connection`, `state`, `visualization`, `instantActions` |
 | `[robot]` | `manufacturer`, `serial_number`, `command_version`, `timestamp_field`, `empty_command_identity`, `drop_blocking`, `action_id_format` |
 
-La p. 10 muestra `timeStamp`, `v1` e identidad de comando vacía. La telemetría de ejemplo usa `timestamp` y `1.0.23`. El cliente prefiere identidad explícita. El ejemplo de `pick` lleva `HARD` y el de `drop` omite el campo. Para descenso se admiten las opciones `HARD` y `omit`. El único formato de identificador implementado es `uuid_hex`, pendiente de contrastar con las cadenas numéricas de ejemplo. Véase [el contrato técnico](docs/02_SPEC_DRIVEN.md).
+Las órdenes de ejemplo usan `timeStamp`, `version=v1` y `actionId` numérico; las cabeceras manufacturer/serialNumber aparecen vacías pese a la identidad configurada en la APK. `pick` y `cancelOrder` llevan `blockingType=HARD`; el ejemplo de `drop` por instantActions lo omite. Los tres usan `actionParameters=[]`. El serializador actual usa UUID hexadecimal, identidad T300/001 y `blockingType=HARD` para drop. Falta comparar un mensaje de los programas del aula antes de completar el perfil. Véase [el contrato técnico](docs/02_SPEC_DRIVEN.md).
 
 - Las flechas exigen datos vigentes, batería válida, modo automático, inmovilidad, ausencia de pausa, carga eléctrica, tareas y avisos, parada de emergencia inactiva y campo libre.
 - La autorización humana dura hasta 15 s. Un nuevo state, una desconexión o una cola pendiente pueden cancelar el envío. El operador debe revisar la situación antes de volver a decidir.

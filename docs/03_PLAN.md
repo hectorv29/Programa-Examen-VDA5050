@@ -58,3 +58,22 @@ Partida en 39d2432. Se limita el cambio a presentación, pruebas y documentació
 4. Verificar las dimensiones, capturar la V3 desconectada y contrastar el PNG con la imagen del PDF. Registrar resultados y revisar con Git.
 
 **Cierre local del 15/12/2026.** Completados los cuatro pasos. Cinco pruebas nativas nuevas y 74/74 existentes. Ratón, teclado, bloqueo, salida del cursor, tamaño y foco revisados en Tk. PNG de 1402 × 958 y PDF de seis páginas actualizados. Sin broker, órdenes, commit ni push.
+
+## Diagnóstico de telemetría y lectura real · R18
+
+1. Suscribirse en solo lectura durante al menos 90 s a los topics base y, con autorización del profesor, realizar una escucha temporal QoS 0 a `#`. Filtrar en memoria el robot T300 asignado y descartar el resto.
+2. Comparar identidad, prefijos, cabeceras, timestamps, frecuencia y campos de lectura observados con el manual, sin conservar payloads ajenos ni publicar mensajes.
+3. Sobrescribir únicamente los tres topics de lectura en `config.local.ini`, ignorado por Git, y comprobar en la interfaz las lecturas actuales.
+4. Mantener `write_confirmed=false`; confirmar por separado con el profesor destino y formato de escritura antes de habilitar maniobras.
+5. Registrar el motivo de los bloqueos y dejar la validación física al alumno con el profesor.
+
+**Resultado local 15/12/2026.** La escucha autorizada localizó `VDA/V2.0.0/T300/001/robot/{connection,state,visualization}`. La interfaz recibió lectura real; batería, modo automático, estado de orden, altura de plataforma, seguridad y pose se procesaron. El profesor confirmó que el T300 suele reportar `eStop=MANUAL` en operación; VDA define ese valor como reconocimiento de parada pendiente. Se conserva el bloqueo a la espera de una señal PUDU fiable que resuelva la discordancia.
+
+## Preparación de escritura sin maniobras · R19
+
+1. Contrastar pp. 2 y 9–10 del manual, la identidad de telemetría y la configuración actual del equipo.
+2. Dejar el topic completo esperado en la configuración privada como candidato inferido y mantener `write_confirmed=false`.
+3. Explicar en la V3 que `eStop=MANUAL` requiere reconocimiento según VDA y que AUTOMATIC no comprueba el estado físico. Mantener bloqueadas las acciones.
+4. Solicitar al profesor/APK un indicador fiable del E-stop físico y mensajes anonimizados de los clientes del aula.
+5. Confirmar topic/ACL, versión, timestamp, identidad, `actionId`, secuencia `headerId`, `blockingType` y QoS con esos datos.
+6. Completar y habilitar el perfil solo si se verifica toda la seguridad y el formato. Conservar las 80 pruebas existentes; maniobras físicas quedan para el alumno y profesor.

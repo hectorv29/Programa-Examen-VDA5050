@@ -30,6 +30,9 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 | R15 | Adaptación y entrega | Mantener textos, controles y diagnóstico visibles en ventana y maximizada. Entregar la captura nativa sin pérdidas en PNG y PDF. |
 | R16 | Arranque desde el Explorador | Abrir el main.py local con doble clic en «Abrir PUDU T300.bat», sin VS Code ni consola permanente. Usar el entorno del proyecto y explicar los fallos de preparación. |
 | R17 | Respuesta de los botones | Distinguir reposo, paso del cursor, pulsación, liberación, foco de teclado y bloqueo en los ocho botones de la V3. Conservar la vista seleccionada y los avisos. |
+| R18 | Telemetría real verificada | No declarar operativo el enlace al robot hasta recibir mensajes vigentes de la identidad confirmada por los topics autorizados. Mantener el perfil de escritura bloqueado mientras falten destino o formato confirmados por el profesor. |
+| R19 | Escritura pendiente de validación | Preparar el perfil privado solo con datos comprobados. Mantener `write_confirmed=false` hasta que el profesor valide topic, cabecera y formato completo. |
+| R20 | Seguridad PUDU/VDA | No interpretar `eStop=MANUAL` como una señal normal ni anular su bloqueo sin una fuente fiable del estado físico. Explicar la discordancia entre el reporte normal indicado por el profesor y el significado VDA de reconocimiento manual pendiente. |
 
 ## Condiciones de aceptación tras la auditoría del 15/12/2026
 
@@ -39,6 +42,7 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 - R09–R10. Conservar la V3. Una pérdida de señal, datos contradictorios o una cola atrasada no deben autorizar el control. Identificar fallos de conexión y mantener bloqueado un resultado incierto.
 - R11. Al intentar interactuar en MANUAL, mostrar «Orden no enviada.» y «El robot se encuentra en modo manual. Cambia a modo automático para ejecutar órdenes.». Diferenciar la pérdida de MQTT, la del robot, telemetría, tareas, carga, perfil y seguridad.
 - R12–R13. El botón rojo oscuro con texto blanco se atenúa cuando no está disponible. Conservar las condiciones de plataforma. Cancelar se refiere a la tarea actual del T300, sin iniciar rutas, interrumpir acciones instantáneas de plataforma ni sustituir la parada física.
+- R19–R20. Mostrar por separado el modo operativo y la señal eStop. Si el T300 informa AUTOMATIC y eStop=MANUAL, explicar que VDA interpreta MANUAL como reconocimiento pendiente, la seguridad no se puede confirmar y las acciones siguen bloqueadas hasta validar el significado PUDU.
 - Implementación, prueba local y validación física se registran por separado en 04_CHECKLIST.md. Las maniobras solo se validan en aula con el profesor.
 
 ## Interfaz V3
@@ -85,3 +89,4 @@ La cuadrícula de coordenadas inicial facilita la posterior integración del map
 - Manual suministrado: `VDA5050 Instruction Manual.pdf`, páginas 2, 4–5, 8–10, 12–18.
 - Página oficial del PUDU T300: referencia de forma y dimensiones.
 - La configuración del robot real y su comportamiento deben confirmarse en el aula.
+- El 15/12/2026, con autorización del profesor, una escucha MQTT temporal `#` identificó la identidad `T300/001` y los topics reales `VDA/V2.0.0/T300/001/robot/{connection,state,visualization}`. La aplicación recibió telemetría real en solo lectura. El estado informa `operatingMode=AUTOMATIC` y `eStop=MANUAL`; se conserva el bloqueo de maniobras. El destino y formato de escritura siguen sin confirmar.

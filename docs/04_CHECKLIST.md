@@ -70,6 +70,63 @@ Implementado significa que existe código. La prueba local verifica lógica aisl
 - [x] 79/79 pruebas unitarias superadas, sin broker. Las 74 anteriores se conservan.
 - [x] DPI de 120, vista desconectada, ventana y tamaños originales comprobados. Captura PNG de 1402 × 958 y seis páginas del PDF revisadas. La imagen de portada coincide en RGB.
 
+## Diagnóstico inicial · 15/12/2026, supersedido por exploración autorizada
+
+- [x] Cliente Paho independiente y temporal, sin publicación, conectado a 10.10.70.180:1883.
+- [x] CONNACK Success y SUBACK sin rechazo en los tres topics de la configuración base: connection QoS 1, state QoS 0 y visualization QoS 0.
+- [x] 115 segundos acumulados de escucha. Cero mensajes recibidos. No se obtuvo JSON, fabricante, serie, versión, heartbeat, batería, modo, posición, frecuencia real ni estructura de órdenes.
+- [x] No se amplió la suscripción a otros topics. No se probó ningún comando.
+- [x] config.local.ini no existe; no se creó ni se copiaron credenciales. Escritura no confirmada.
+- [x] Escucha inicial en los topics base sin mensajes. Se autorizó y realizó después una exploración #.
+- [ ] Configurar escritura solo después de confirmar cada campo y destino con el profesor. Pruebas físicas corresponden al alumno.
+- [x] Regresión local: 79/79 pruebas superadas con la red bloqueada.
+
+## Lectura del T300 · R18, exploración autorizada
+
+- [x] Comodín # temporal en QoS 0 durante 100 s, solo recepción. Se filtraron en memoria los candidatos T300/001. No se guardaron payloads de otros equipos.
+- [x] Identidad observada T300 / 001. Topics de lectura con prefijo VDA/V2.0.0/T300/001/robot/.
+- [x] connection ONLINE cada 10 s; visualization 1,4–1,6 s; state aproximadamente 11 s durante la ventana observada. Valores cambiantes en otra sesión.
+- [x] Timestamp entrante timestamp ISO 8601 UTC, headerId entero y versión recibida 1.0.23.189128f@dev_v1.
+- [x] Configuración local ignorada por Git sobrescribe los topics connection/state/visualization. Escritura no confirmada.
+- [x] Interfaz recibió telemetría real durante 35 s. Batería, modo, orden, plataforma, seguridad y posición visibles.
+- [x] Las tres acciones siguen bloqueadas ante `eStop=MANUAL`; `operatingMode=AUTOMATIC` no confirma el estado del E-stop.
+- [x] Regresión actual: 80/80 pruebas unitarias, sin acceso al broker.
+- [x] Profesor confirma que el T300 suele reportar `eStop=MANUAL` durante operación normal.
+- [ ] Alumno y profesor validan elevación, descenso o cancelación en el robot según sus procedimientos.
+
+## Perfil de escritura · R19
+
+- [x] Manual PUDU, pp. 2 y 9–10, revisado: topic base, versión de ejemplo, timestamp, cabeceras y acciones.
+- [x] Prefijo candidato `VDA/V2.0.0/T300/001/robot/instantActions` anotado únicamente en el `config.local.ini` ignorado por Git.
+- [x] `write_confirmed=false`; no se publica ni se prueba una maniobra.
+- [x] La V3 identifica el desacuerdo entre modo y eStop, y mantiene el bloqueo sin afirmar el estado físico real.
+- [ ] Profesor/APK confirma topic completo y ACL de escritura.
+- [ ] Profesor/APK confirma `version`, `timeStamp`/formato UTC y cabeceras manufacturer/serialNumber.
+- [ ] Profesor confirma formato `actionId`/secuencia `headerId` y `blockingType` de `drop`.
+- [ ] Completar claves privadas y activar escritura solo tras confirmación íntegra; realizar pruebas físicas posteriormente con el profesor.
+
+## Compatibilidad del indicador E-stop · R20
+
+- [x] VDA 5050 2.0.0 define `eStop=MANUAL` como parada pendiente de reconocimiento manual en el vehículo.
+- [x] El state PUDU no expone en los mensajes observados otro indicador inequívoco del E-stop físico; `fieldViolation` no es equivalente.
+- [x] Interbloqueo conservado; la interfaz indica seguridad no confirmada cuando recibe `AUTOMATIC` + `eStop=MANUAL`.
+- [x] `pick`, `drop` y `cancelOrder` generados en memoria desde el perfil actual; ninguna publicación MQTT. Perfil indica `write_confirmed=false`.
+- [ ] Profesor/APK identifica y documenta una señal fiable de E-stop físico liberado o corrige la semántica publicada.
+- [ ] Comparar los JSON anonimizados de pick, drop y cancelOrder de los programas de aula antes de habilitar escritura.
+
+- [x] Suite completa: 80/80 pruebas superadas sin broker; se conservaron los 80 casos.
+- [x] Perfil privado carga los cuatro topics esperados y mantiene `write_confirmed=false`; no se importan credenciales.
+- [x] `git diff --check` sin errores de espacio en blanco.
+
+## Ajuste de `eStop=MANUAL` por indicación del usuario · 15/12/2026
+
+- [x] Eliminada en `protocol.py` (`Telemetry.guard`) la restricción que bloqueaba el envío de órdenes cuando `safetyState.eStop == 'MANUAL'`. Se mantienen los bloqueos para `AUTOACK`, `REMOTE`, `fieldViolation=True`, valores inválidos/incompletos y `operatingMode != 'AUTOMATIC'`.
+- [x] Actualizada en `main.py` la etiqueta de parada de emergencia para `MANUAL` a `MANUAL · control en manual`.
+- [x] Actualizadas las pruebas en `tests/test_protocol.py` (`test_pudu_t300_prefixed_topics_and_firmware_header` y `test_safety`) y ejecutada la suite completa: **80/80 pruebas superadas** sin broker (`.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v`).
+- [x] `git diff --check` sin errores.
+
+La validación física en el aula sigue pendiente.
+
 ## Validación física en el aula (no realizada)
 
 | Prueba | Resultado esperado | Resultado real |

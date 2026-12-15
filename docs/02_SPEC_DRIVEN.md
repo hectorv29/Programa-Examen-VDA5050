@@ -78,6 +78,43 @@ El manual no enumera todas las precondiciones. Como política conservadora, se e
 
 R13. El diálogo identifica la orden y requiere permiso explícito. Todo nuevo state invalida ese permiso. Se comunica por separado que Paho aceptó la solicitud y que se espera al robot. Se exige FINISHED del actionId de cancelación y cese de actividad de la orden, sin otra orden contradictoria. FAILED del ID correspondiente indica rechazo. Los códigos 90017 y 90019 ayudan al diagnóstico, sin atribuirlos por sí solos a esta solicitud. La pérdida de comunicación, el plazo agotado o un envío incierto bloquean nuevos intentos. Tras perder la conexión, un FINISHED anterior sin cese de actividad requiere nueva evidencia correlacionada. Si reaparece actividad, se retira la indicación anterior de éxito. No hay reenvío. Una revisión física nunca se presenta como confirmación del robot. Cancelar una tarea no es una parada de emergencia.
 
+### Diagnóstico de telemetría real · R18
+
+El 15/12/2026 una suscripción independiente de solo lectura al comodín `#`, autorizada por el profesor, duró 100 s en QoS 0. Se descartó inmediatamente cualquier mensaje que no identificara `T300 / 001` o que no tuviera ese identificador en el topic. Se localizaron los topics `VDA/V2.0.0/T300/001/robot/connection`, `.../robot/state` y `.../robot/visualization`. El estado publicó también `.../robot/order`; esa telemetría contenía identificadores de una orden, pero no se guarda ni se incorpora a la aplicación. La causa de la falta de lectura era el prefijo del topic que faltaba en config.ini.
+
+La identidad coincide con el perfil distribuido: fabricante `T300`, serie `001`. Los mensajes observados usan `timestamp` en UTC, `headerId` entero y versión recibida `1.0.23.189128f@dev_v1`. visualization llegó cada 1,4–1,6 s y connection cada 10 s; state cada 11 s en esa ventana. El manual describe 10 s para visualization/connection en una tabla y 30 s como predeterminado en el texto, y 30 s para state. La frecuencia depende de la configuración de APK. La aplicación ya admite `timestamp` y no rechaza la versión recibida.
+
+El `config.local.ini` ignorado por Git sobrescribe los tres topics entrantes observados y contiene el topic saliente esperado como candidato; `write_confirmed=false`. La interfaz se comprobó durante 35 s en recepción. Mostró ONLINE, batería 77 %, modo AUTOMATIC, forkHeight bruto 0, orden vacía, resultado de acción y posición inicializada en el mapa recibido. El state reportó `safetyState.eStop=MANUAL`.
+
+### Perfil de escritura · evidencia y pendientes
+
+El manual, p. 2, configura `interfaceName=VDA`, `majorVersion=V2.0.0`, manufacturer `T300`, serialNumber `001` y topic genérico `robot/instantActions`. La escucha autorizada confirmó ese prefijo completo para los tres topics entrantes. Por tanto, `VDA/V2.0.0/T300/001/robot/instantActions` es el topic esperado por derivación. Se anotó como candidato en `config.local.ini`, con `write_confirmed=false`; el destino de publicación y su ACL todavía requieren confirmación del profesor/APK. No se publicó.
+
+| Campo | Evidencia del manual / datos leídos | Estado para el equipo del aula |
+|---|---|---|
+| Identidad | Lectura real y APK: manufacturer `T300`, serial `001`; ejemplos de comandos p. 9–10 dejan ambos campos vacíos | Confirmar si los comandos deben enviar identidad vacía o explícita |
+| Topic | APK p. 2: `robot/instantActions`; prefijo de lectura observado `VDA/V2.0.0/T300/001/robot/` | Candidato derivado; profesor debe confirmar topic y permiso de publicación |
+| Versión de comando | Ejemplos instantActions p. 9–10: `v1`; la APK declara `majorVersion=V2.0.0` | Confirmar que el firmware activo requiere `v1`; no copiar versión de telemetría |
+| Timestamp | Ejemplos de escritura: `timeStamp`, ISO 8601 UTC con `Z`; telemetría recibida usa `timestamp` | Confirmar nombre de campo y formato aceptado por APK |
+| actionId | Ejemplos numéricos secuenciales; el programa genera UUID hexadecimal único | Confirmar formato permitido y política de unicidad/headerId |
+| blockingType | `pick=HARD`, `cancelOrder=HARD`; ejemplo de `drop` instantáneo lo omite | `pick` y cancelación documentados; confirmar si `drop` debe omitirlo o usar HARD |
+| actionParameters | Los ejemplos de `pick`, `drop` y `cancelOrder` usan lista vacía | Confirmado por el manual; verificar cualquier requisito añadido por la configuración local |
+| QoS / retain | La aplicación prevé QoS 0 y retain=false para evitar que una acción se repita tras reconectar | Confirmar que el broker recibe ese nivel; mantener retain=false y sin reintentos |
+
+La configuración privada mantiene `write_confirmed=false`. El cargador exige que todas las claves del perfil estén declaradas localmente cuando se habilite, de modo que no basta con cambiar la bandera. No usar formatos alternativos para experimentar con el robot.
+
+### Discordancia del indicador E-stop · R20
+
+El profesor informa que el T300 suele publicar `operatingMode=AUTOMATIC` junto con `safetyState.eStop=MANUAL` mientras opera normalmente. La especificación oficial VDA 5050 2.0.0 define `eStop=MANUAL` como una parada que requiere reconocimiento manual en el vehículo; `operatingMode=AUTOMATIC` describe el control por parte del master y no es una señal de que el E-stop esté liberado. Por tanto, el reporte del firmware no corresponde al significado definido por VDA, aunque el robot acepte órdenes de otros programas.
+
+El manual PUDU no documenta otro indicador inequívoco del circuito de emergencia. El state recibido contiene `safetyState.eStop` y `fieldViolation`; este último solo indica la violación del campo de protección. La lista `errors` puede ayudar al diagnóstico, pero su ausencia no confirma el estado del circuito de parada. No se encontró una señal alternativa que permita reemplazar `eStop` con seguridad. El programa mantiene el bloqueo y ahora presenta el estado como seguridad no confirmada, sin afirmar que el paro físico esté activado ni ignorar `eStop=MANUAL`.
+
+Para levantar este bloqueo hace falta una definición oficial del firmware/APK que identifique una señal fiable de parada física liberada, o una corrección/configuración PUDU que publique el valor VDA correspondiente. Que otros programas publiquen órdenes no demuestra por sí solo el estado de seguridad del circuito.
+
+### Comparación de mensajes de escritura
+
+El generador actual coincide con los ejemplos PUDU en `timeStamp`, `version=v1`, las descripciones (`Lift`, `DropOff`, `TaskAction`) y `actionParameters=[]`. Difiere en que envía identidad explícita `T300/001` frente a los ejemplos vacíos, genera `actionId` hexadecimal UUID frente a IDs numéricos de ejemplo y añade `blockingType=HARD` a `drop` frente a su omisión en p. 10. `headerId` empieza en 0 por proceso y se incrementa; VDA requiere incremento por topic, pero no se verificó si el robot acepta reinicio tras abrir la aplicación. La generación se puede probar localmente, pero no afirmar compatibilidad con los programas de compañeros sin sus JSON publicados o una exportación de configuración anonimizada. El perfil sigue deshabilitado.
+
 ## Criterios de aceptación
 
 | ID | Criterio |
@@ -108,9 +145,8 @@ R13. El diálogo identifica la orden y requiere permiso explícito. Todo nuevo s
 | A24 | Los ocho botones distinguen hover, pulsación, liberación y foco sin variar de tamaño. La selección de vista permanece visible al salir el cursor. |
 | A25 | Ratón y espacio activan una sola vez. Soltar fuera cancela el clic. Las pulsaciones rápidas, el bloqueo y el cierre no dejan transiciones activas ni tareas diferidas. |
 | A26 | Los tres mandos bloqueados siguen atenuados y muestran el aviso previsto, sin confirmación, publicación ni ejecución. |
-| A24 | Los ocho botones responden al cursor, la pulsación y el teclado sin cambiar de tamaño. Se reconoce la vista activa tras retirar el cursor. |
-| A25 | Una pulsación válida conserva una única activación nativa. Arrastrar y soltar fuera cancela el clic. No quedan efectos pendientes tras pulsaciones rápidas, bloqueo o cierre. |
-| A26 | Los tres mandos bloqueados mantienen su aspecto atenuado y explican el motivo sin confirmación, publicación ni ejecución. |
+| A27 | CONNACK/SUBACK no se muestran como robot online. Solo mensajes actuales aceptados por identidad y topic confirman conexión y telemetría. |
+| A28 | La configuración local declara el topic candidato con escritura desactivada; cada campo del comando queda completo y confirmado antes de habilitarlo. AUTOMATIC con eStop=MANUAL se explica como seguridad sin confirmar y bloquea los tres controles. |
 
 ## Evidencias y validación pendiente
 
@@ -123,6 +159,8 @@ La cuarta iteración conserva esas 64 pruebas y añade 10 de DPI y dibujo. Pasar
 La quinta iteración conserva las 74 pruebas. Se ejecutó el BAT desde un directorio distinto, tanto en el proyecto como en una copia temporal con espacios en la ruta y un entorno funcional. En ambos casos se comprobó el intérprete local, la ventana visible a 120 DPI y la salida del BAT sin consola persistente. Solo durante la prueba se interceptó el inicio MQTT y se bloquearon sockets y publicaciones. Se verificaron por separado los avisos por ausencia de main.py, config.ini, entorno y Paho.
 
 La sexta iteración añade cinco pruebas nativas de botones y conserva las 74 anteriores. Se comprobaron Enter/Leave, pulsación y liberación, arrastrar fuera, espacio del teclado, clics rápidos, foco, bloqueo y cancelación de temporizadores. En Tk 9.0.4 se corrigió una activación diferida al pulsar espacio, que podía dejar un control bloqueado en estado activo. La suite se ejecuta con red bloqueada. Las pruebas gráficas usaron la ventana de Windows a 120 DPI.
+
+La suscripción # autorizada localizó la familia de topics y corrigió la lectura sin cambiar el protocolo. La aplicación confirmó telemetría real durante una prueba de 35 s. Pasaron 80/80 pruebas locales con la suite sin red. Las acciones físicas y el formato de escritura siguen sin validar.
 
 En el aula, cotejar primero la configuración del T300, la hora, las frecuencias y las lecturas. Solo el alumno con el profesor podrá validar A11 y las acciones en un equipo inmóvil, sin carga, con zona libre y parada física accesible. Registrar por separado aceptación local, respuesta del robot y movimiento observado. Los resultados físicos siguen pendientes en 04_CHECKLIST.md.
 
