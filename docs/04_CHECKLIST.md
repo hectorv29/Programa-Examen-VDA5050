@@ -54,6 +54,22 @@ Implementado significa que existe código. La prueba local verifica lógica aisl
 - [x] R15 / A21. PNG real en solo lectura de 1402 × 958 píxeles. PDF de seis páginas renderizado y revisado. Imagen de portada extraída e idéntica en dimensiones y valores RGB.
 - [ ] Verificar Windows al 100 % y 150 % en pantallas configuradas a esas escalas y el cambio en caliente entre monitores. La maximización se realizó siempre con el escritorio real al 125 %.
 
+## Quinta iteración · inicio desde el Explorador
+
+- [x] R16 / A22. Lanzamiento del BAT desde otro directorio en el proyecto y en una copia temporal con espacios. Verificados `sys.executable`, entorno, ruta de `main.py` y directorio de trabajo.
+- [x] La ventana de 1400 × 919 se mantuvo abierta a 120 DPI con Per-Monitor V2 tras terminar el BAT con código 0. El proceso de la interfaz no tenía consola.
+- [x] R16 / A23. Sin main.py, config.ini, entorno virtual o Paho, el BAT mostró el aviso correspondiente, esperó una tecla y devolvió 1. Pruebas sobre carpetas temporales.
+- [x] 74/74 pruebas unitarias originales superadas. Las verificaciones del BAT se realizaron aparte. Sin sockets de red ni publicaciones. Sin cambios en los módulos Python, las pruebas o las dependencias.
+- [x] README y contrato actualizados. La apertura normal conserva el intento de conexión automática. No se validó la conexión física.
+
+## Sexta iteración · respuesta visual de la V3
+
+- [x] R17 / A24. Ocho botones con hover y transición de 100 ms, relieve hundido y fondo oscuro al pulsar, liberación y foco. La vista 2D/3D conserva el acento seleccionado al retirar el cursor.
+- [x] A25. Cinco pruebas gráficas con eventos nativos. Se comprobaron el clic, tecla Espacio, pulsaciones rápidas, soltar fuera, el foco, el bloqueo durante la activación y la cancelación de transiciones.
+- [x] A26. Confirmado que al bloquear los controles plataforma mantienen el estado deshabilitado y el aviso. La capa de publicación, MQTT y protocolo no se modificaron.
+- [x] 79/79 pruebas unitarias superadas, sin broker. Las 74 anteriores se conservan.
+- [x] DPI de 120, vista desconectada, ventana y tamaños originales comprobados. Captura PNG de 1402 × 958 y seis páginas del PDF revisadas. La imagen de portada coincide en RGB.
+
 ## Validación física en el aula (no realizada)
 
 | Prueba | Resultado esperado | Resultado real |

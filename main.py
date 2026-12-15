@@ -3,6 +3,7 @@ import datetime
 import json
 import math
 import sys
+import time
 import tkinter as tk
 from tkinter import messagebox
 from queue import Empty
@@ -86,11 +87,116 @@ def label(parent,text='',size=11,color=TEXT,bg=PANEL,bold=False,**kw):
                     fg=color,bg=bg,bd=0,padx=1,pady=0,**kw)
 
 
-def button(parent,text,command,primary=False):
-    return tk.Button(parent,text=text,command=command,bg=BLUE if primary else SECONDARY,fg=TEXT,
-                     activebackground=HOVER if primary else '#373e4c',activeforeground='white',disabledforeground=DISABLED_TEXT,
-                     relief='flat',bd=0,highlightthickness=1,highlightbackground=PANEL,highlightcolor='#82a3ff',
-                     padx=14,pady=8,font=(FONT,10,'bold'),cursor='hand2')
+def blend(start, end, fraction):
+    a, b = bytes.fromhex(start[1:]), bytes.fromhex(end[1:])
+    return '#' + bytes(round(x+(y-x)*fraction) for x,y in zip(a,b)).hex()
+
+
+class V3Button(tk.Button):
+    """Botón nativo con realce suave y pulsación sin cambiar la geometría."""
+
+    def __init__(self, parent, text, command, primary=False, *, kind=None, pady=8):
+        self.inside = False
+        self.space_down = False
+        self.timer = None
+        self.kind = kind
+        # Compensar el borde dentro del relleno para mantener la geometría V3.
+        border = max(1, round(parent.winfo_fpixels('1i')/96))
+        super().__init__(parent, text=text, command=command, fg='white' if kind else TEXT,
+                         activeforeground='white', relief='flat', bd=border,
+                         highlightthickness=1, highlightcolor='#a9c6ff',
+                         padx=14-border, pady=pady-border, font=(FONT,11 if kind else 10,'bold'))
+        self.set_primary(primary)
+        self.bind('<Enter>', lambda _: self.pointer(True))
+        self.bind('<Leave>', lambda _: self.pointer(False))
+        self.bind('<ButtonRelease-1>', self.release)
+        self.bind('<KeyPress-space>', self.keyboard)
+        self.bind('<<Invoke>>', self.keyboard)
+        self.bind('<KeyRelease-space>', self.key_up)
+        self.bind('<FocusOut>', self.key_up)
+        self.bind('<Unmap>', self.reset_visual)
+        self.bind('<Destroy>', self.stop_transition)
+
+    def set_primary(self, primary):
+        normal, hover = (BLUE,HOVER) if primary else (SECONDARY,'#3b4454')
+        self.normal, self.hover, self.blocked, muted, self.edge = CONTROL_STYLES.get(
+            self.kind, (normal,hover,DISABLED,DISABLED_TEXT,PANEL))
+        self.pressed = blend(self.normal, '#000000', .24)
+        self.configure(activebackground=self.pressed, disabledforeground=muted)
+        self.paint()
+
+    def set_enabled(self, enabled):
+        # El refresco de telemetría no debe interrumpir el estado «active» de Tk.
+        if enabled == (str(self['state']) != 'disabled'):
+            return
+        self.configure(state='normal' if enabled else 'disabled', relief='flat')
+        self.paint()
+
+    def paint(self):
+        self.stop_transition()
+        disabled = str(self['state']) == 'disabled'
+        color = self.hover if self.inside else self.normal
+        if self.space_down and str(self['relief']) == 'sunken':
+            color = self.pressed
+        self.configure(bg=self.blocked if disabled else color,
+                       highlightbackground=self.edge if disabled else self.normal,
+                       cursor='arrow' if disabled else 'hand2')
+
+    def stop_transition(self, event=None):
+        if self.timer is not None:
+            self.after_cancel(self.timer)
+            self.timer = None
+
+    def reset_visual(self, event):
+        self.inside = False
+        self.space_down = False
+        self.configure(relief='flat')
+        self.paint()
+
+    def pointer(self, inside):
+        self.inside = inside
+        if not self.space_down and str(self['state']) != 'disabled':
+            self.fade(self.hover if inside else self.normal)
+
+    def release(self, event):
+        if self.inside and str(self['state']) == 'active':
+            self.fade(self.hover, self.pressed)
+
+    def keyboard(self, event):
+        # Tk 9 difiere la invocación y restaura el estado previo, incluso si ya
+        # se bloqueó el mando. Consumir el evento sin dejar una segunda llamada.
+        if not self.space_down and str(self['state']) == 'normal':
+            if event.type == tk.EventType.KeyPress:
+                self.space_down = True
+                self.stop_transition()
+                self.configure(bg=self.pressed, relief='sunken')
+            else:
+                self.fade(self.hover if self.inside else self.normal, self.pressed)
+            self.invoke()
+        return 'break'
+
+    def key_up(self, event):
+        if self.space_down:
+            self.space_down = False
+            if str(self['state']) == 'normal':
+                self.configure(relief='flat')
+                self.fade(self.hover if self.inside else self.normal)
+
+    def fade(self, target, start=None):
+        self.stop_transition()
+        start = start or self['background']
+        if start == target:
+            return
+        began = time.monotonic()
+
+        def frame():
+            self.timer = None
+            elapsed = min(1., (time.monotonic()-began)/.1)
+            self.configure(bg=blend(start, target, 1-(1-elapsed)**2))
+            if elapsed < 1:
+                self.timer = self.after(15, frame)
+
+        frame()
 
 
 class App:
@@ -134,7 +240,7 @@ class App:
         brand=tk.Frame(head,bg=BG); brand.pack(side='left')
         label(brand,'PUDU T300',22,bg=BG,bold=True).pack(anchor='w')
         label(brand,'Panel de control  /  VDA5050',10,MUTED,BG).pack(anchor='w')
-        self.connect_btn=button(head,'Conectar MQTT',self.toggle,True); self.connect_btn.configure(highlightbackground=BG); self.connect_btn.pack(side='right')
+        self.connect_btn=V3Button(head,'Conectar MQTT',self.toggle,True); self.connect_btn.pack(side='right')
         endpoint=tk.Frame(head,bg=BG); endpoint.pack(side='right',padx=16)
         label(endpoint,f'{self.cfg.host}:{self.cfg.port}',11,TEXT,BG,bold=True).pack(anchor='e')
         identity = f'{self.cfg.manufacturer} / {self.cfg.serial}'
@@ -160,8 +266,9 @@ class App:
         label(bar,'Posición en el mapa',15,bold=True).pack(side='left')
         self.mode_buttons={}
         for mode in ('3D','2D'):
-            b=button(bar,mode,lambda mode=mode:self.set_mode(mode),mode=='2D'); b.pack(side='right',padx=2); self.mode_buttons[mode]=b
-        button(bar,'Centrar',lambda:self.map.recenter()).pack(side='right',padx=4)
+            b=V3Button(bar,mode,lambda mode=mode:self.set_mode(mode),mode=='2D'); b.pack(side='right',padx=2); self.mode_buttons[mode]=b
+        self.center_btn=V3Button(bar,'Centrar',lambda:self.map.recenter())
+        self.center_btn.pack(side='right',padx=4)
         self.map=MapView(left,self.scale)
         # Aviso temporal sobre la cuadrícula, sin mover los paneles ni abrir otra ventana.
         self.notice = tk.Frame(self.map, bg='#382c1e', highlightthickness=1,
@@ -178,29 +285,26 @@ class App:
         order=self.card(right,'EJECUCIÓN DE ÓRDENES'); order.grid(row=0,column=0,sticky='ew',pady=(0,7))
         self.order=label(order,'—',14,bold=True,wraplength=p(270),justify='left'); self.order.pack(anchor='w',padx=p(13))
         self.order_detail=label(order,'Orden: —',10,MUTED,wraplength=p(270),justify='left'); self.order_detail.pack(anchor='w',padx=p(13),pady=(1,3))
-        self.cancel = button(order,'■   Cancelar orden',lambda:self.send(CANCEL))
-        self.cancel.configure(pady=5)
+        self.cancel = V3Button(order,'■   Cancelar orden',lambda:self.send(CANCEL),kind=CANCEL,pady=5)
         self.cancel.pack(fill='x',padx=p(13),pady=(2,7))
         self.cancel_info = label(order,'',10,AMBER,wraplength=p(270),justify='left')
         lift=self.card(right,'CONTROL DE PLATAFORMA'); lift.grid(row=1,column=0,sticky='ew',pady=(0,7))
-        self.up=button(lift,'⬆   ELEVAR',lambda:self.send('pick'),True); self.up.pack(fill='x',padx=p(13),pady=(1,5))
-        self.down=button(lift,'⬇   DESCENDER',lambda:self.send('drop'),True); self.down.pack(fill='x',padx=p(13),pady=(0,3))
+        self.up=V3Button(lift,'⬆   ELEVAR',lambda:self.send('pick'),kind='pick',pady=6); self.up.pack(fill='x',padx=p(13),pady=(1,5))
+        self.down=V3Button(lift,'⬇   DESCENDER',lambda:self.send('drop'),kind='drop',pady=6); self.down.pack(fill='x',padx=p(13),pady=(0,3))
         self.controls = (('pick',self.up), ('drop',self.down), (CANCEL,self.cancel))
         for kind, btn in self.controls:
-            btn.configure(font=(FONT,11,'bold'))
-            if kind != CANCEL: btn.configure(pady=6)
             btn.bind('<ButtonPress-1>', lambda event, k=kind: self.explain_disabled(event.widget,k))
         self.fork=label(lift,'Altura reportada: —',10,MUTED,wraplength=p(270),justify='left'); self.fork.pack(anchor='w',padx=p(13))
         self.guard_label=label(lift,'Esperando conexión',10,AMBER,wraplength=p(270),justify='left'); self.guard_label.pack(anchor='w',padx=p(13),pady=(2,2))
         self.action_label=label(lift,'Sin acciones enviadas',10,wraplength=p(270),justify='left'); self.action_label.pack(anchor='w',padx=p(13),pady=(0,7))
-        self.resolve=button(lift,'Revisé el resultado físicamente',self.resolve_action); self.resolve.configure(pady=4)
+        self.resolve=V3Button(lift,'Revisé el resultado físicamente',self.resolve_action,pady=4)
         status=self.card(right,'SEGURIDAD Y DIAGNÓSTICO'); status.grid(row=2,column=0,sticky='nsew')
         self.safety=label(status,'Seguridad: —',10,MUTED,wraplength=p(270),justify='left'); self.safety.pack(anchor='w',padx=p(13),pady=(1,3))
         self.log=tk.Text(status,height=2,width=1,bg=INSET,fg=MUTED,font=(FONT,10),bd=0,highlightthickness=0,wrap='word',state='disabled',padx=9,pady=3); self.log.pack(fill='both',expand=True,padx=10,pady=(1,6))
 
     def set_mode(self,mode):
         self.map.set_mode(mode)
-        for k,b in self.mode_buttons.items(): b.configure(bg=BLUE if k==mode else SECONDARY,activebackground=HOVER if k==mode else '#373e4c')
+        for k,b in self.mode_buttons.items(): b.set_primary(k==mode)
 
     def log_event(self,text):
         # No inundar la consola con mensajes repetidos.
@@ -287,13 +391,7 @@ class App:
         short = 'Modo manual · control bloqueado' if guard == MANUAL_REASON else guard
         self.guard_label.configure(text=short or 'Disponible · confirma zona despejada',fg=AMBER if guard else GREEN)
         for kind,btn in self.controls:
-            guard = self.block_reason(kind)
-            normal,active,blocked,blocked_text,blocked_border=CONTROL_STYLES[kind]
-            btn.configure(state='disabled' if guard else 'normal',
-                          bg=blocked if guard else normal, activebackground=active,
-                          fg='white',disabledforeground=blocked_text,
-                          highlightbackground=blocked_border if guard else normal,
-                          highlightcolor=active,cursor='arrow' if guard else 'hand2')
+            btn.set_enabled(not self.block_reason(kind))
         if self.notice_until > m.clock():
             self.notice_text.configure(text=self.notice_message, wraplength=max(200,int(self.map.winfo_width()*.9)-px(36)))
             self.notice.place(relx=.5, y=px(42), relwidth=.90, anchor='n')
@@ -313,7 +411,7 @@ class App:
         elif not self.action_label.winfo_manager():
             self.action_label.pack(anchor='w',padx=px(13),pady=(0,7))
         can_resolve = show and self.link.events.empty() and not m.guard(ignore_pending=True)
-        self.resolve.configure(state='normal' if can_resolve else 'disabled')
+        self.resolve.set_enabled(can_resolve)
         safety=obj(s.get('safetyState')); errors=records(s.get('errors'))
         complete = isinstance(s.get('errors'),list) and len(errors)==len(s['errors'])
         self.safety.configure(text='E-stop: '+str(safety.get('eStop','—'))+'  |  Campo: '+('Ocupado' if safety.get('fieldViolation') is True else 'Libre' if safety.get('fieldViolation') is False else '—')+'\nErrores: '+(str(len(errors)) if complete else '—'))

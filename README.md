@@ -2,12 +2,20 @@
 
 Aplicación de escritorio para supervisar un PUDU T300 y solicitar la elevación, el descenso o la cancelación de la orden en curso desde la interfaz V3. El proyecto distribuido funciona **en solo lectura**. La comunicación con el equipo y las maniobras están pendientes de validación en el aula.
 
+## Abrir con doble clic en Windows
+
+Con el entorno preparado, abre la carpeta del proyecto en el Explorador y haz doble clic en **[Abrir PUDU T300.bat](Abrir%20PUDU%20T300.bat)**. La consola puede aparecer unos instantes durante las comprobaciones y se cierra al lanzar la ventana. No hace falta abrir VS Code, activar el entorno ni usar permisos de administrador.
+
+El BAT abre el `main.py` guardado en esa carpeta mediante `.venv\Scripts\pythonw.exe`. No descarga cambios de GitHub. Si mueves el proyecto, conserva el BAT junto a `main.py` y comprueba que el entorno siga funcionando. Si deja de funcionar o cambias de equipo, prepara de nuevo `.venv` en la nueva ubicación.
+
+**El inicio normal intenta conectar con el broker del aula.** Para revisar la interfaz sin red, usa el comando de «Comprobación local sin broker» que aparece más abajo.
+
 ## Entrega en Aules
 
 - [Especificación técnica](docs/SpecDriven_PUDU_T300.pdf)
 - [Captura real de la interfaz V3 en Windows](docs/PUDU_T300_interfaz_v3.png)
 
-La captura muestra el programa desconectado, sin telemetría y con los botones bloqueados. El PDF de seis páginas incluye el PNG nativo de 1402 × 958 píxeles, los criterios A01–A21 y el estado de las pruebas.
+La captura muestra el programa desconectado, sin telemetría y con los botones bloqueados. El PDF de seis páginas incluye el PNG nativo de 1402 × 958 píxeles, los criterios A01–A26 y el estado de las pruebas.
 
 ### Nitidez en Windows
 
@@ -15,12 +23,14 @@ El arranque configura Per-Monitor V2 antes de crear la ventana, cuando Windows l
 
 ## Preparación en Windows
 
-Abre la carpeta en VS Code. El entorno comprobado usa Python 3.15.0, Tk 9.0 y Paho MQTT 2.2.0. Si todavía no hay entorno virtual, usa Python 3.11 o superior con Tkinter y ejecuta en PowerShell lo siguiente.
+El entorno comprobado usa Python 3.15.0, Tk 9.0 y Paho MQTT 2.2.0. Si todavía no hay entorno virtual, usa Python 3.11 o superior con Tkinter y ejecuta en PowerShell desde la carpeta del proyecto lo siguiente.
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 ```
+
+Si falta `main.py` o `config.ini`, recupera el archivo del proyecto. Si falta Paho, usa el segundo comando. Si falla Tkinter, revisa el componente Tcl/Tk de tu instalación de Python. El BAT espera una tecla en caso de error y no instala nada.
 
 ### Comprobación local sin broker
 
@@ -28,7 +38,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 ```
 
-Las 74 pruebas (64 anteriores y 10 de presentación) se ejecutan sin crear ventanas ni abrir sockets. Sustituyen el cliente MQTT en los casos de transporte y prescinden de la configuración privada. Las muestras solo existen en las pruebas.
+Las 79 pruebas (64 de protocolo anteriores, 10 de presentación y 5 de botones) se ejecutan sin abrir sockets. Los cinco últimos casos crean una ventana local y ejercitan los botones nativos sin iniciar MQTT ni usar la configuración privada.
 
 Para revisar la ventana desconectada, el siguiente arranque omite la conexión automática. Deja sin pulsar «Conectar MQTT» durante la revisión.
 

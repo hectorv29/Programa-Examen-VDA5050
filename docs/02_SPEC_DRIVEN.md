@@ -16,6 +16,26 @@ Antes de crear la primera ventana, `create_root()` solicita Per-Monitor DPI Awar
 
 Los símbolos de los mandos se dibujan como texto para conservar el contraste del estado deshabilitado. Los indicadores y ejes se trazan en el Canvas. Los iconos de cabecera y ventana se generan a su tamaño de destino. La escala se calcula al abrir la aplicación. La migración en caliente entre monitores con DPI distintos no está validada.
 
+### Inicio desde el Explorador · R16
+
+`Abrir PUDU T300.bat` toma como directorio de trabajo la carpeta del propio archivo y entrecomilla las rutas. Comprueba `main.py`, la configuración base y el entorno local. Verifica en un proceso breve que el intérprete de la carpeta puede importar Tkinter, los módulos de la aplicación y la API de Paho necesaria. Importar `main` no ejecuta su función de inicio.
+
+Si la comprobación es correcta, inicia `.venv\Scripts\pythonw.exe` con `main.py` sin esperar al cierre de la interfaz. Se ejecuta la versión guardada en disco, sin consultar GitHub. Se mantienen `create_root()`, la configuración y el intento normal de conexión. En caso de fallo de preparación, muestra una indicación en la consola, espera una tecla y devuelve un código de error. No recurre a Python global ni instala paquetes.
+
+### Respuesta visual de los botones · R17
+
+Los ocho controles usan botones nativos de Tk. Las transiciones de color duran unos 100 ms y se ejecutan sin bloquear el bucle de la ventana. Pulsar oscurece el fondo y hunde el relieve dentro del mismo borde. El foco usa el contorno de teclado nativo. 2D o 3D conserva su acento azul al salir el cursor.
+
+El refresco de telemetría respeta el estado activo. Se cancelan las transiciones al bloquear, ocultar o destruir el control. En Tk 9.0.4 el espacio se vincula a una activación inmediata y única para evitar repeticiones diferidas al mantenerlo, y que un cambio de estado pendiente reactive un mando.
+
+### Respuesta visual de los botones · R17
+
+Mantener los botones nativos de Tk, el clic y el comando original. Aplicar una transición de fondo de unos 100 ms mediante el bucle de Tk. La pulsación usa un tono más oscuro y relieve hundido, con el mismo tamaño exterior. El foco de teclado debe distinguirse del azul que identifica la vista seleccionada. La disponibilidad sigue dependiendo exclusivamente de las comprobaciones existentes.
+
+En Tk 9.0.4 se observó que la activación diferida de teclado restaura el estado anterior aunque el botón se haya bloqueado durante la espera. Espacio debe usar una única invocación nativa inmediata por pulsación habilitada, sin repetir al mantener la tecla ni dejar otro comando programado. La liberación y la pérdida de foco solo restauran la presentación.
+
+El refresco periódico debe respetar una pulsación en curso. Al bloquear u ocultar un botón o al destruirlo, cancelar los cambios de color pendientes. Ningún efecto puede invocar comandos, publicar mensajes, abrir diálogos ni añadir esperas a la lógica de control.
+
 ## Contrato de comunicación y recuperación
 
 La configuración de p. 2 del manual propone `robot/state`, `robot/visualization`, `robot/connection`, `robot/instantActions` y valores de identidad `T300`, `001`. El manual deja estos campos configurables. El broker del aula es 10.10.70.180, puerto TCP 1883, y sustituye el host del ejemplo. Se solicitan QoS 0 para state y visualization y QoS 1 para connection como criterio de integración VDA 2.0 (§6.2), pendiente de verificar con la APK. Se verifica el identificador de la solicitud, la cantidad de respuestas del SUBACK y la autorización de cada topic. Se aceptan solo mensajes de la identidad y topic configurados. Client ID único, sesión limpia, reconexión con espera creciente, MQTT 3.1.1 por TCP sin TLS, limitado a la red del aula.
@@ -83,6 +103,14 @@ R13. El diálogo identifica la orden y requiere permiso explícito. Todo nuevo s
 | A19 | En el portátil, la ventana detecta la resolución física y los DPI actuales sin virtualización a 96 DPI. |
 | A20 | A 96, 120 y 144 DPI se comprueban tamaño inicial, mínimo y maximizado, textos, controles, avisos y vistas 2D/3D sin red. |
 | A21 | El PNG conserva los píxeles de la ventana real sin datos de prueba. La imagen extraída del PDF coincide en dimensiones y píxeles RGB. |
+| A22 | Desde otro directorio y con espacios en la ruta, se abre la V3 local con pythonw del entorno. El BAT termina mientras la ventana permanece abierta y mantiene High DPI. |
+| A23 | Si faltan main.py, la configuración base, el entorno o una dependencia, el BAT indica cómo proceder y evita iniciar la aplicación. |
+| A24 | Los ocho botones distinguen hover, pulsación, liberación y foco sin variar de tamaño. La selección de vista permanece visible al salir el cursor. |
+| A25 | Ratón y espacio activan una sola vez. Soltar fuera cancela el clic. Las pulsaciones rápidas, el bloqueo y el cierre no dejan transiciones activas ni tareas diferidas. |
+| A26 | Los tres mandos bloqueados siguen atenuados y muestran el aviso previsto, sin confirmación, publicación ni ejecución. |
+| A24 | Los ocho botones responden al cursor, la pulsación y el teclado sin cambiar de tamaño. Se reconoce la vista activa tras retirar el cursor. |
+| A25 | Una pulsación válida conserva una única activación nativa. Arrastrar y soltar fuera cancela el clic. No quedan efectos pendientes tras pulsaciones rápidas, bloqueo o cierre. |
+| A26 | Los tres mandos bloqueados mantienen su aspecto atenuado y explican el motivo sin confirmación, publicación ni ejecución. |
 
 ## Evidencias y validación pendiente
 
@@ -91,6 +119,10 @@ El 15/12/2026 se ejecutaron 10 pruebas originales y 32 nuevas en la segunda iter
 La tercera iteración añade 22 casos y conserva las 42 pruebas anteriores. Resultado de la suite completa en Windows el 15/12/2026: 64/64 sin sockets. Se probaron el bloqueo manual, el cambio de orden o de modo durante el diálogo, el contrato de la p. 9, la correlación, el rechazo, la pérdida de conexión y la prevención de duplicados. Se revisó el aviso en los tres controles deshabilitados con MQTT desconectado. Las condiciones de cancelación son decisiones conservadoras del cliente pendientes de contraste con el firmware.
 
 La cuarta iteración conserva esas 64 pruebas y añade 10 de DPI y dibujo. Pasaron las 74 con sockets bloqueados. En Windows, Python 3.15.0 y Tk 9.0.4, la ventana pasó de 96 DPI virtualizados a 120 DPI reales. El escritorio pasó de 1536 × 864 lógicos a 1920 × 1080 visibles para Tk. La escala medida de Tk pasó de 1,33465 a 1,66831 píxeles por punto. Se comprobó el 125 % real y se reprodujeron 96 y 144 DPI dentro de Tk, con el área útil correspondiente. El PNG nativo y la imagen del PDF coinciden en los 1402 × 958 píxeles RGB.
+
+La quinta iteración conserva las 74 pruebas. Se ejecutó el BAT desde un directorio distinto, tanto en el proyecto como en una copia temporal con espacios en la ruta y un entorno funcional. En ambos casos se comprobó el intérprete local, la ventana visible a 120 DPI y la salida del BAT sin consola persistente. Solo durante la prueba se interceptó el inicio MQTT y se bloquearon sockets y publicaciones. Se verificaron por separado los avisos por ausencia de main.py, config.ini, entorno y Paho.
+
+La sexta iteración añade cinco pruebas nativas de botones y conserva las 74 anteriores. Se comprobaron Enter/Leave, pulsación y liberación, arrastrar fuera, espacio del teclado, clics rápidos, foco, bloqueo y cancelación de temporizadores. En Tk 9.0.4 se corrigió una activación diferida al pulsar espacio, que podía dejar un control bloqueado en estado activo. La suite se ejecuta con red bloqueada. Las pruebas gráficas usaron la ventana de Windows a 120 DPI.
 
 En el aula, cotejar primero la configuración del T300, la hora, las frecuencias y las lecturas. Solo el alumno con el profesor podrá validar A11 y las acciones en un equipo inmóvil, sin carga, con zona libre y parada física accesible. Registrar por separado aceptación local, respuesta del robot y movimiento observado. Los resultados físicos siguen pendientes en 04_CHECKLIST.md.
 

@@ -40,3 +40,21 @@ Partida en 39d2432. Se limita el cambio a presentación, pruebas y documentació
 4. Capturar la ventana desconectada, insertar sus píxeles originales en el PDF y revisar las páginas. Registrar las evidencias en el checklist y la bitácora.
 
 **Cierre local del 15/12/2026.** Pasos 1–4 completados. Pasaron 74/74 pruebas. El portátil permaneció al 125 %. Se reprodujeron las otras dos escalas en Tk. Quedan pendientes el contraste físico al 100 % y 150 %, el cambio entre monitores y las fases de aula.
+
+## Quinta iteración · inicio desde el Explorador
+
+1. Partir de 87699e8, verificar el entorno y el arranque actual y definir R16 y A22–A23.
+2. Añadir únicamente un BAT en la raíz, con rutas relativas al propio archivo, comprobaciones previas y apertura sin consola permanente.
+3. Probar desde otro directorio con la red bloqueada. Comprobar la ventana, el intérprete, High DPI y el cierre del BAT. Probar ausencias en una carpeta temporal sin tocar el entorno de trabajo.
+4. Ejecutar las 74 pruebas existentes, comprobar la integridad del código y registrar el uso, los resultados y los límites en la documentación.
+
+**Cierre local del 15/12/2026.** Completados los cuatro pasos. Dos aperturas aisladas y cuatro casos de error comprobados en Windows. Las 74 pruebas anteriores siguen pasando.
+
+## Sexta iteración · respuesta visual de la V3
+
+1. Revisar los eventos de Tk y el refresco de la interfaz. Definir R17 y A24–A26 antes de cambiar el código.
+2. Aplicar el comportamiento visual común sin sustituir el comando nativo ni modificar el lanzador, MQTT o las protecciones.
+3. Mantener las 74 pruebas. Añadir comprobaciones de interacción, foco, bloqueo, pulsaciones rápidas, cierre y escala. Aislar el transporte en las pruebas de ventana.
+4. Verificar las dimensiones, capturar la V3 desconectada y contrastar el PNG con la imagen del PDF. Registrar resultados y revisar con Git.
+
+**Cierre local del 15/12/2026.** Completados los cuatro pasos. Cinco pruebas nativas nuevas y 74/74 existentes. Ratón, teclado, bloqueo, salida del cursor, tamaño y foco revisados en Tk. PNG de 1402 × 958 y PDF de seis páginas actualizados. Sin broker, órdenes, commit ni push.

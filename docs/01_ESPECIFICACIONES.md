@@ -28,6 +28,8 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 | R13 | Resultado de cancelación | Diferenciar solicitud, espera, rechazo, incertidumbre y cancelación acreditada por el robot. |
 | R14 | Nitidez en Windows | Dibujar la V3 a la resolución de la pantalla, sin ampliar una imagen de la ventana ni cambiar el escalado del sistema. |
 | R15 | Adaptación y entrega | Mantener textos, controles y diagnóstico visibles en ventana y maximizada. Entregar la captura nativa sin pérdidas en PNG y PDF. |
+| R16 | Arranque desde el Explorador | Abrir el main.py local con doble clic en «Abrir PUDU T300.bat», sin VS Code ni consola permanente. Usar el entorno del proyecto y explicar los fallos de preparación. |
+| R17 | Respuesta de los botones | Distinguir reposo, paso del cursor, pulsación, liberación, foco de teclado y bloqueo en los ocho botones de la V3. Conservar la vista seleccionada y los avisos. |
 
 ## Condiciones de aceptación tras la auditoría del 15/12/2026
 
@@ -61,6 +63,12 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 Paleta: fondo `#111318`, paneles `#1B1E25`, acento azul `#3466D6`; verde para conexión confirmada, ámbar para espera/bloqueo. En V3, elevar es verde y descender rojo, con tonos atenuados durante el bloqueo. Se conserva la distribución y la tipografía Segoe UI. Ventana principal única y adaptación a portátiles. Referencia visual: [PUDU T300 con elevación](https://www.pudurobotics.com/es/products/pudut300) (sección de producto y fotos del modelo). Dimensiones del fabricante 835 × 500 × 1350 mm; la versión WTIDL1 declara elevación de 60 mm. El modelo visual incluye base rectangular, plataforma, mástil y cabezal. Es una representación aproximada, no un CAD ni un cálculo de colisiones.
 
 R14–R15. Se toma como referencia la V3 de 1120 × 735 a 96 DPI, con mínimo de 910 × 710 sujeto al área útil. Comprobar 1920 × 1080 al 100 %, 125 % y 150 %, distinguiendo la escala real de las pruebas de dimensiones. Conservar Segoe UI, la distribución, los avisos integrados y los colores de los mandos. La captura de Aules debe mostrar el perfil provisional desconectado en solo lectura. La validación presencial de R01–R13 sigue abierta.
+
+R17. Mantener el color de cada función, su posición y sus dimensiones. La respuesta debe ser inmediata al pulsar y suave al entrar y salir. Los mandos bloqueados deben quedar atenuados y solo explicar el motivo. El efecto visual no acredita recepción ni ejecución por el robot.
+
+## Inicio desde Windows
+
+R16. El lanzador debe funcionar en carpetas con espacios y localizar los archivos junto al propio BAT, incluso tras trasladar la carpeta. Requiere un entorno virtual operativo en el destino. Debe conservar el arranque High DPI y las protecciones de la V3. Si falta el programa, el entorno o una dependencia, debe informar del problema sin instalar software ni elevar permisos.
 
 ## Fuera de alcance en esta entrega
 
