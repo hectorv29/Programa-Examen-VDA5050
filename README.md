@@ -1,6 +1,6 @@
 # Programa Examen VDA5050 · PUDU T300
 
-Aplicación de escritorio para supervisar un PUDU T300 y solicitar la elevación y el descenso de la plataforma desde la interfaz V3. El proyecto distribuido funciona **en solo lectura**. La comunicación con el equipo y las maniobras están pendientes de validación en el aula.
+Aplicación de escritorio para supervisar un PUDU T300 y solicitar la elevación, el descenso o la cancelación de la orden en curso desde la interfaz V3. El proyecto distribuido funciona **en solo lectura**. La comunicación con el equipo y las maniobras están pendientes de validación en el aula.
 
 ## Entrega en Aules
 
@@ -24,7 +24,7 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 ```
 
-Las 42 pruebas se ejecutan sin crear ventanas ni abrir sockets. Sustituyen el cliente MQTT en los casos de transporte y prescinden de la configuración privada. Las muestras solo existen en las pruebas.
+Las 64 pruebas (42 anteriores y 22 de esta revisión) se ejecutan sin crear ventanas ni abrir sockets. Sustituyen el cliente MQTT en los casos de transporte y prescinden de la configuración privada. Las muestras solo existen en las pruebas.
 
 Para revisar la ventana desconectada, el siguiente arranque omite la conexión automática. Deja sin pulsar «Conectar MQTT» durante la revisión.
 
@@ -74,6 +74,17 @@ La p. 10 muestra `timeStamp`, `v1` e identidad de comando vacía. La telemetría
 - Paho puede aceptar una publicación sin que el robot la ejecute. Se busca el mismo `actionId` en `actionStates` hasta recibir `FINISHED` o `FAILED`. No se retienen ni se reenvían acciones.
 - Un resultado incierto mantiene el bloqueo hasta recibir la respuesta terminal o realizar una revisión física explícita con telemetría válida. **El seguimiento solo dura la sesión.** Si la aplicación se cierra, hay que comprobar físicamente el resultado antes de otra maniobra.
 - Las pruebas físicas corresponden al alumno con el profesor, sin carga, con el robot inmóvil, la zona despejada y acceso a la parada física. La aplicación no sustituye los sistemas de seguridad del fabricante.
+
+## Avisos y cancelación de órdenes
+
+Al pulsar un control atenuado se muestra el motivo durante seis segundos en el panel central. El aviso en MANUAL es **Orden no enviada.** El robot se encuentra en modo manual. Cambia a modo automático para ejecutar órdenes. Los tres controles están protegidos en la interfaz, el modelo y la publicación MQTT. Un cambio de modo durante el diálogo invalida la confirmación.
+
+**⏹ Cancelar orden** solicita la cancelación de la tarea actual. No es una parada de emergencia. El manual PUDU (pp. 5, 8–9) muestra `cancelOrder` en `instantActions`, con descripción `TaskAction`, `HARD` y lista de parámetros vacía. La orden se identifica en el diálogo, pero el ejemplo del fabricante no incluye un parámetro orderId para fijar el destino. Un cambio que aún no haya llegado al cliente podría afectar a qué orden está activa. Antes de confirmar el perfil privado, verifica con el profesor que el firmware y la tarea admiten esta operación.
+
+- Se exige AUTOMATIC, perfil de escritura confirmado, telemetría y seguridad válidas, sin carga eléctrica, errores, acciones no terminales ni otras solicitudes pendientes.
+- El cliente requiere un orderId no vacío y movimiento o nodos/aristas pendientes con identificador. Se admite una tarea pausada con recorrido pendiente. El identificador de una orden terminada por sí solo no permite cancelar.
+- El diagnóstico distingue el envío aceptado por Paho de la espera de respuesta. «Orden cancelada.» exige FINISHED del actionId de cancelación y cese de actividad compatible. FAILED de ese ID indica rechazo. Los avisos 90017 y 90019 por sí solos no confirman ningún resultado.
+- Un corte o un plazo vencido dejan el resultado incierto. No se repite la solicitud. Una revisión física solo deja constancia de la revisión. El programa no intenta interrumpir pick ni drop.
 
 ## Uso y documentación
 

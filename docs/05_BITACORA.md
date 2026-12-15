@@ -20,11 +20,17 @@
 | 15/12/2026 | Interfaz en Windows y captura PUDU_T300_interfaz_v3.png. | Pantalla de 1536 × 864 puntos lógicos. Ventana de 1120 × 735, mínimo 910 × 710 y vistas 2D/3D. Se ajustó la posición inicial para evitar la barra de tareas. Captura final de 1402 × 959 píxeles sin telemetría y con ambas flechas bloqueadas. |
 | 15/12/2026 | Actualización de README, PROMPT_CONTINUACION, docs/01 a 05 y SpecDriven_PUDU_T300.pdf. | Cuatro páginas renderizadas y revisadas, con captura y criterios A01–A14. Se ajustó la compresión del PDF para que Git lo trate como binario. Sin cambios en dependencias, sin acceso al broker y sin maniobras. |
 | 15/12/2026 | Revisión de Git. | Se comprobaron los 14 archivos de la revisión. El manual y config.local.ini quedan excluidos. Credenciales vacías en la configuración distribuida. Commit y push aplazados para revisión del alumno. |
+| 15/12/2026 | Inicio de la tercera iteración sobre 5662607. | Revisión de las pp. 5, 8–9 y 13–15 del manual. Antes del código, docs/01, 02 y 03 incorporaron R11–R13, A15–A18 y el plan de trabajo. |
+| 15/12/2026 | Avisos y cancelación en main.py, protocol.py y mqtt_link.py. | Aviso ámbar integrado al pulsar un control deshabilitado. Se revalida el modo al publicar. La cancelación usa TaskAction, HARD y parámetros vacíos. Se distingue envío, espera, rechazo, incertidumbre y confirmación por ID con cese de actividad. |
+| 15/12/2026 | Ampliación de tests/test_protocol.py. | Se conservaron 42 pruebas y pasaron 20 nuevas. Se añadieron otras dos sobre pérdida de conexión con respuesta parcial y reaparición de actividad. Resultado final de 64/64 con sockets bloqueados. Compilación en memoria correcta. |
+| 15/12/2026 | Revisión de la V3 en Windows sin red. | Al añadir el botón, el registro quedaba reducido en el tamaño mínimo. Se ajustaron márgenes internos y se comprobó el diagnóstico en 910 × 710 y 1120 × 735. Pulsar los tres controles desconectados mostró el aviso sin publicar. El mensaje de MANUAL se comprobó en pruebas aisladas. |
+| 15/12/2026 | Documentación y Aules. | Actualizados README, PROMPT_CONTINUACION, especificaciones, contrato, plan, checklist y bitácora. Captura PNG de 1402 × 959 con los tres controles bloqueados y PDF de cinco páginas revisadas. Sin conexiones al aula, pruebas físicas, commit ni push. |
 
 ## Pendiente antes de entregar como validado
 
 - Confirmar conexión y topics reales con el profesor.
 - Contrastar perfil de escritura (version, timeStamp/timestamp, fabricante/serie), frecuencia de mensajes, estados de seguridad y respuesta por actionId.
+- Confirmar qué tareas admite cancelOrder, cómo responde la APK y cómo acreditar la cancelación con el profesor. La página 9 no aporta un parámetro de destino orderId.
 - Probar elevación y descenso físicamente, sin carga y en zona segura, bajo supervisión del profesor.
 - Actualizar esta bitácora con las pruebas efectivamente realizadas.
 - Cuando exista el mapa, añadirlo en otra fase.

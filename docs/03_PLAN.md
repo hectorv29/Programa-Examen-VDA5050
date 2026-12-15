@@ -17,3 +17,15 @@ Primera versión realizada. Requisitos R01–R10, contrato, cuatro módulos, UI 
 | 7 | Validar plataforma con el profesor | A06–A09 y A11 con evidencias físicas y actionId | Pendiente de aula |
 
 Si el firmware difiere, revisar primero el contrato, adaptar solo lo confirmado, repetir las pruebas y anotar resultados. Mapa, rutas y misiones quedan aplazados hasta petición explícita.
+
+## Tercera iteración · avisos y cancelación
+
+Se parte de la revisión 5662607 con 42 pruebas. Se mantienen pendientes las fases presenciales anteriores.
+
+| Paso | Trabajo y criterio de cierre | Estado |
+|---|---|---|
+| 1 | Revisar las pp. 5, 8–9 y 13–15 y definir R11–R13 y A15–A18 antes del código | Documentado |
+| 2 | Separar controles comunes y requisitos específicos de plataforma y cancelación. Validar también al publicar | Implementado y probado localmente |
+| 3 | Integrar el aviso ámbar y el botón en V3 con seguimiento por actionId | Implementado y revisado sin red |
+| 4 | Mantener las 42 pruebas y ampliar la regresión sin red. Revisar la interfaz y las entregas | 64/64 pruebas. PDF y captura actualizados |
+| 5 | Verificar con el profesor la compatibilidad de cada tipo de orden, las respuestas y la cancelación efectiva | Pendiente de aula |

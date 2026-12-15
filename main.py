@@ -5,7 +5,7 @@ import math
 import tkinter as tk
 from tkinter import messagebox
 from queue import Empty
-from protocol import Config, Telemetry, number, obj, records, error_text
+from protocol import Config, Telemetry, number, obj, records, error_text, CANCEL, MANUAL_REASON, NO_ORDER
 from mqtt_link import MQTTLink
 from map_view import MapView
 
@@ -13,9 +13,10 @@ BG='#111318'; PANEL='#1b1e25'; BORDER='#2d323d'; TEXT='#eef0f5'; MUTED='#9ba3b2'
 BLUE='#3466d6'; GREEN='#53c69b'; RED='#f08088'; AMBER='#e6b76b'
 SECONDARY='#2a303b'; INSET='#14171d'; DISABLED='#252a33'; DISABLED_TEXT='#929aa9'; HOVER='#4779e9'
 # Colores semánticos: tono intenso habilitado, tono apagado bloqueado.
-LIFT_STYLES={
+CONTROL_STYLES={
     'pick': ('#167548','#1c9259','#203d32','#91b8a5','#345a47'),
     'drop': ('#b43745','#ce4754','#45292f','#c6a0a5','#674047'),
+    CANCEL: ('#8f2936','#a83240','#38252c','#b597a1','#593743'),
 }
 FONT='Segoe UI'
 
@@ -36,6 +37,7 @@ class App:
         self.root,self.cfg=root,cfg
         self.model=Telemetry(cfg); self.link=MQTTLink(cfg)
         self.last_logs={}; self.last_errors=None
+        self.notice_until = 0
         root.title('PUDU T300 | Control VDA5050')
         # Reservar el marco y la barra de tareas en la pantalla del portátil.
         x = max(0, (root.winfo_screenwidth() - 1120) // 2)
@@ -94,25 +96,39 @@ class App:
             b=button(bar,mode,lambda mode=mode:self.set_mode(mode),mode=='2D'); b.pack(side='right',padx=2); self.mode_buttons[mode]=b
         button(bar,'Centrar',lambda:self.map.recenter()).pack(side='right',padx=4)
         self.map=MapView(left)
+        # Aviso temporal sobre la cuadrícula, sin mover los paneles ni abrir otra ventana.
+        self.notice = tk.Frame(self.map, bg='#382c1e', highlightthickness=1,
+                               highlightbackground='#946b32', padx=13, pady=8)
+        label(self.notice, 'Orden no enviada.', 11, AMBER, '#382c1e', bold=True).pack(anchor='w')
+        self.notice_text = label(self.notice, '', 10, '#ffe2b2', '#382c1e', justify='left')
+        self.notice_text.pack(anchor='w', pady=(3,0))
         # Reservar espacio para las coordenadas incluso al reducir la ventana.
         info=tk.Frame(left,bg=PANEL); info.pack(side='bottom',fill='x',padx=12,pady=8)
         self.map.pack(fill='both',expand=True,padx=9)
         self.coords=label(info,'X —     Y —     θ —',13,bold=True); self.coords.pack(anchor='w')
         self.map_info=label(info,'Plano de instalaciones no importado.',9,MUTED,anchor='w',justify='left',wraplength=570); self.map_info.pack(anchor='w',pady=(3,0))
         right=tk.Frame(body,bg=BG,width=300); right.grid(row=0,column=1,sticky='nsew'); right.grid_propagate(False); right.columnconfigure(0,weight=1); right.rowconfigure(2,weight=1)
-        order=self.card(right,'EJECUCIÓN DE ÓRDENES'); order.grid(row=0,column=0,sticky='ew',pady=(0,9))
+        order=self.card(right,'EJECUCIÓN DE ÓRDENES'); order.grid(row=0,column=0,sticky='ew',pady=(0,7))
         self.order=label(order,'—',14,bold=True,wraplength=270,justify='left'); self.order.pack(anchor='w',padx=14)
-        self.order_detail=label(order,'Orden: —',10,MUTED,wraplength=270,justify='left'); self.order_detail.pack(anchor='w',padx=14,pady=(4,10))
-        lift=self.card(right,'CONTROL DE PLATAFORMA'); lift.grid(row=1,column=0,sticky='ew',pady=(0,9))
-        self.up=button(lift,'↑   ELEVAR',lambda:self.send('pick'),True); self.up.pack(fill='x',padx=13,pady=(3,5))
-        self.down=button(lift,'↓   DESCENDER',lambda:self.send('drop'),True); self.down.pack(fill='x',padx=13,pady=(0,5))
+        self.order_detail=label(order,'Orden: —',10,MUTED,wraplength=270,justify='left'); self.order_detail.pack(anchor='w',padx=14,pady=(1,3))
+        self.cancel = button(order,'⏹ Cancelar orden',lambda:self.send(CANCEL))
+        self.cancel.configure(pady=5)
+        self.cancel.pack(fill='x',padx=13,pady=(2,7))
+        self.cancel_info = label(order,'',9,AMBER,wraplength=270,justify='left')
+        lift=self.card(right,'CONTROL DE PLATAFORMA'); lift.grid(row=1,column=0,sticky='ew',pady=(0,7))
+        self.up=button(lift,'↑   ELEVAR',lambda:self.send('pick'),True); self.up.pack(fill='x',padx=13,pady=(1,5))
+        self.down=button(lift,'↓   DESCENDER',lambda:self.send('drop'),True); self.down.pack(fill='x',padx=13,pady=(0,3))
+        self.controls = (('pick',self.up), ('drop',self.down), (CANCEL,self.cancel))
+        for kind, btn in self.controls:
+            if kind != CANCEL: btn.configure(pady=6)
+            btn.bind('<ButtonPress-1>', lambda event, k=kind: self.explain_disabled(event.widget,k))
         self.fork=label(lift,'Altura reportada: —',10,MUTED); self.fork.pack(anchor='w',padx=13)
-        self.guard_label=label(lift,'Esperando conexión',9,AMBER,wraplength=270,justify='left'); self.guard_label.pack(anchor='w',padx=13,pady=(4,4))
+        self.guard_label=label(lift,'Esperando conexión',9,AMBER,wraplength=270,justify='left'); self.guard_label.pack(anchor='w',padx=13,pady=(2,2))
         self.action_label=label(lift,'Sin acciones enviadas',10,wraplength=270,justify='left'); self.action_label.pack(anchor='w',padx=13,pady=(0,7))
-        self.resolve=button(lift,'Revisé el resultado físicamente',self.resolve_action); self.resolve.pack(fill='x',padx=13,pady=(0,8)); self.resolve.pack_forget()
+        self.resolve=button(lift,'Revisé el resultado físicamente',self.resolve_action); self.resolve.configure(pady=4)
         status=self.card(right,'SEGURIDAD Y DIAGNÓSTICO'); status.grid(row=2,column=0,sticky='nsew')
         self.safety=label(status,'Seguridad: —',10,MUTED,wraplength=270,justify='left'); self.safety.pack(anchor='w',padx=13,pady=(1,3))
-        self.log=tk.Text(status,height=2,bg=INSET,fg=MUTED,font=(FONT,9),bd=0,highlightthickness=0,wrap='word',state='disabled',padx=9,pady=7); self.log.pack(fill='both',expand=True,padx=10,pady=(2,10))
+        self.log=tk.Text(status,height=2,bg=INSET,fg=MUTED,font=(FONT,9),bd=0,highlightthickness=0,wrap='word',state='disabled',padx=9,pady=3); self.log.pack(fill='both',expand=True,padx=10,pady=(1,6))
 
     def set_mode(self,mode):
         self.map.set_mode(mode)
@@ -191,21 +207,42 @@ class App:
         mode=s.get('operatingMode'); mode=mode if isinstance(mode,str) else None; mode_text={'AUTOMATIC':'Automático','MANUAL':'Manual','SEMIAUTOMATIC':'Semiauto','SERVICE':'Servicio','TEACHIN':'Enseñanza'}.get(mode,str(mode) if mode else '—')
         self.value('mode',mode_text,'Estado del robot',GREEN if mode=='AUTOMATIC' else TEXT)
         self.order.configure(text=m.order_status())
-        self.order_detail.configure(text='Orden: '+str(s.get('orderId') or '—')+'\nÚltimo nodo: '+str(s.get('lastNodeId') or '—'))
+        self.order_detail.configure(text='Orden: '+str(s.get('orderId') or '—')+'    Último nodo: '+str(s.get('lastNodeId') or '—'))
+        if m.cancel_status:
+            self.cancel_info.configure(text=m.cancel_status,fg=GREEN if m.cancel_status=='Orden cancelada.' else AMBER)
+            if not self.cancel_info.winfo_manager(): self.cancel_info.pack(anchor='w',padx=13,pady=(0,5))
+        elif self.cancel_info.winfo_manager():
+            self.cancel_info.pack_forget()
         f=obj(s.get('forkState')).get('forkHeight'); self.fork.configure(text='Altura reportada: '+(str(f)+' (valor bruto)' if number(f) else '—'))
-        guard=m.guard() if self.link.events.empty() else 'Actualizando telemetría'
-        self.guard_label.configure(text=guard or 'Disponible · confirma zona despejada',fg=AMBER if guard else GREEN)
-        for kind,btn in (('pick',self.up),('drop',self.down)):
-            normal,active,blocked,blocked_text,blocked_border=LIFT_STYLES[kind]
+        guard = self.block_reason('pick')
+        short = 'Modo manual · control bloqueado' if guard == MANUAL_REASON else guard
+        self.guard_label.configure(text=short or 'Disponible · confirma zona despejada',fg=AMBER if guard else GREEN)
+        for kind,btn in self.controls:
+            guard = self.block_reason(kind)
+            normal,active,blocked,blocked_text,blocked_border=CONTROL_STYLES[kind]
             btn.configure(state='disabled' if guard else 'normal',
                           bg=blocked if guard else normal, activebackground=active,
                           fg='white',disabledforeground=blocked_text,
                           highlightbackground=blocked_border if guard else normal,
                           highlightcolor=active,cursor='arrow' if guard else 'hand2')
+        if self.notice_until > m.clock():
+            self.notice_text.configure(text=self.notice_message, wraplength=max(200,int(self.map.winfo_width()*.9)-36))
+            self.notice.place(relx=.5, y=42, relwidth=.90, anchor='n')
+        else:
+            self.notice.place_forget()
         self.action_label.configure(text=m.last_action)
         show=bool(m.pending and m.pending['uncertain'])
-        if show and not self.resolve.winfo_manager(): self.resolve.pack(fill='x',padx=13,pady=(0,8))
-        if not show and self.resolve.winfo_manager(): self.resolve.pack_forget()
+        # Reutilizar la fila de resultado para que el diagnóstico siga visible.
+        if show:
+            if not m.cancel_status or m.pending['kind'] != CANCEL:
+                self.guard_label.configure(text=m.last_action, fg=AMBER)
+            if not self.resolve.winfo_manager(): self.resolve.pack(fill='x',padx=13,pady=(0,5))
+        else:
+            self.resolve.pack_forget()
+        if show or (m.cancel_status and m.last_action == 'Sin acciones enviadas'):
+            self.action_label.pack_forget()
+        elif not self.action_label.winfo_manager():
+            self.action_label.pack(anchor='w',padx=13,pady=(0,7))
         can_resolve = show and self.link.events.empty() and not m.guard(ignore_pending=True)
         self.resolve.configure(state='normal' if can_resolve else 'disabled')
         safety=obj(s.get('safetyState')); errors=records(s.get('errors'))
@@ -226,24 +263,58 @@ class App:
             self.map.update_pose(None,note)
         self.map_info.configure(text=note+'\nCuadrícula de coordenadas · plano de instalaciones pendiente de importar.')
 
+    def block_reason(self, kind):
+        if not self.link.events.empty():
+            return 'Actualizando telemetría.'
+        return self.model.guard(kind)
+
+    def warn_blocked(self, kind, reason):
+        if kind == CANCEL and reason not in (MANUAL_REASON, NO_ORDER):
+            reason = 'No se puede solicitar la cancelación. ' + reason
+        self.notice_message = reason
+        self.notice_until = self.model.clock() + 6
+        self.log_event('Orden no enviada. ' + reason)
+        self.refresh()
+
+    def explain_disabled(self, btn, kind):
+        # Un botón deshabilitado admite consultar el motivo, nunca ejecutar su comando.
+        if str(btn.cget('state')) == 'disabled':
+            self.drain()
+            self.warn_blocked(kind, self.block_reason(kind) or 'El estado ha cambiado. Revisa los datos.')
+            return 'break'
+
     def send(self,kind):
         self.drain()
+        reason = self.block_reason(kind)
+        if reason:
+            self.warn_blocked(kind, reason)
+            return
+        self.notice_until = 0
         self.refresh()
-        if self.model.guard() or not self.link.events.empty(): return
         token = self.model.confirmation(kind)
-        verb = 'elevar' if kind == 'pick' else 'descender'
-        text = (f'Vas a {verb} la plataforma de {self.cfg.manufacturer} / {self.cfg.serial}.\n\n'
-                'Comprueba que la zona esté despejada, la carga sea segura y el profesor autorice la maniobra.\n'
-                '¿Enviar la orden?')
+        robot = f'{self.cfg.manufacturer} / {self.cfg.serial}'
+        if kind == CANCEL:
+            text = (f'¿Solicitar la cancelación de la orden {self.model.state["orderId"]} de {robot}?\n\n'
+                    'Cancela la tarea actual. No es una parada de emergencia ni interrumpe '
+                    'necesariamente una acción de plataforma. Confirma la autorización del profesor.')
+        else:
+            verb = 'elevar' if kind == 'pick' else 'descender'
+            text = (f'Vas a {verb} la plataforma de {robot}.\n\n'
+                    'Comprueba que la zona esté despejada, la carga sea segura y el profesor autorice la maniobra.\n'
+                    '¿Enviar la orden?')
         if not messagebox.askyesno('Confirmar acción real', text, parent=self.root, default='no'):
             return
         self.drain()
         try:
             aid = self.link.publish(self.model, kind, token)
-            self.log_event('Paho aceptó ' + kind + ' · pendiente de resultado · ID ' + aid)
+            event = 'Solicitud de cancelación enviada.' if kind == CANCEL else 'Paho aceptó ' + kind
+            self.log_event(event + ' Pendiente de resultado · ID ' + aid)
         except Exception as e:
-            self.log_event(str(e))
-            messagebox.showwarning('Acción no confirmada', str(e), parent=self.root)
+            if self.model.pending and self.model.pending['uncertain']:
+                self.log_event(str(e))
+            else:
+                self.warn_blocked(kind, self.block_reason(kind) or str(e))
+                return
         self.refresh()
 
     def resolve_action(self):
@@ -258,8 +329,12 @@ class App:
                 self.log_event('Revisión cancelada · comprueba el estado actual')
             else:
                 self.model.pending = None
-                self.model.last_action = 'Incidencia revisada por operador'
-                self.log_event(self.model.last_action)
+                note = 'Incidencia revisada por operador'
+                if pending['kind'] == CANCEL:
+                    self.model.cancel_status = note
+                else:
+                    self.model.last_action = note
+                self.log_event(note)
             self.refresh()
 
     def close(self):

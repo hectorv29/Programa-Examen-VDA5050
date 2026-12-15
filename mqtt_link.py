@@ -85,6 +85,9 @@ class MQTTLink:
     def publish(self, model, kind, confirmation):
         # Barrera común a recepción y envío. Nunca esperar a la red dentro de ella.
         with self.lock:
+            reason = model.guard(kind)
+            if reason:
+                raise RuntimeError(reason)
             if model.cfg != self.cfg or not self.cfg.write_confirmed:
                 raise RuntimeError('Perfil de escritura sin confirmar')
             if self.client is None or not self.client.is_connected():
@@ -98,8 +101,7 @@ class MQTTLink:
                 if info.rc != 0:
                     raise RuntimeError('Publicación no aceptada por Paho · rc=' + str(info.rc))
             except Exception:
-                model.pending['uncertain'] = True
-                model.last_action = 'Envío no confirmado · revisar robot físicamente'
+                model.uncertain('Envío no confirmado')
                 raise
             return model.pending['id']
 

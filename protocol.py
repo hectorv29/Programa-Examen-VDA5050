@@ -89,19 +89,26 @@ def pose_valid(p):
             and abs(p['x']) <= 1e6 and abs(p['y']) <= 1e6 and abs(p['theta']) <= math.pi)
 
 
+CANCEL = 'cancelOrder'
+MANUAL_REASON = 'El robot se encuentra en modo manual. Cambia a modo automático para ejecutar órdenes.'
+NO_ORDER = 'No hay ninguna orden activa.'
+WAIT_CANCEL = 'Esperando confirmación del robot.'
+ACTION_LABELS = {'pick': 'Elevar', 'drop': 'Descender', CANCEL: 'Cancelar orden'}
+DESCRIPTIONS = {'pick': 'Lift', 'drop': 'DropOff', CANCEL: 'TaskAction'}
+
 TERMINAL = {'FINISHED','FAILED'}
 ACTIVE = {'WAITING','INITIALIZING','RUNNING','PAUSED'}
 
 
 def action_payload(cfg, kind, header_id, action_id=None):
-    if kind not in ('pick','drop'):
-        raise ValueError('Solo se permite elevar o descender la plataforma.')
+    if kind not in DESCRIPTIONS:
+        raise ValueError('Acción no admitida')
     aid = action_id or uuid.uuid4().hex
     payload = {'headerId': header_id,
             cfg.timestamp_field: datetime.now(timezone.utc).isoformat(timespec='milliseconds').replace('+00:00','Z'),
             'version': cfg.version, 'manufacturer': '' if cfg.empty_identity else cfg.manufacturer,
             'serialNumber': '' if cfg.empty_identity else cfg.serial,
-            'actions': [{'actionType': kind, 'actionId': aid, 'actionDescription': 'Lift' if kind == 'pick' else 'DropOff',
+            'actions': [{'actionType': kind, 'actionId': aid, 'actionDescription': DESCRIPTIONS[kind],
                          'blockingType': 'HARD', 'actionParameters': []}]}
     if kind == 'drop' and cfg.drop_blocking == 'omit':
         del payload['actions'][0]['blockingType']
@@ -112,7 +119,8 @@ def action_payload(cfg, kind, header_id, action_id=None):
 ERRORS = {
     '90006': 'Ya hay una tarea en curso', '90013': 'Acción incorrecta',
     '90014': 'Acción no admitida', '90015': 'Acción repetida',
-    '90016': 'Acción incompatible con la carga eléctrica', '90020': 'Parámetro incorrecto',
+    '90016': 'Acción incompatible con la carga eléctrica', '90017': 'No hay tarea en ejecución',
+    '90019': 'No hay orden que cancelar', '90020': 'Parámetro incorrecto',
     '90021': 'Orden incompatible con la carga', '90025': 'Tarea incompatible con la acción',
     '90026': 'El modo impide el control', '90028': 'JSON incorrecto',
     '90029': 'Conflicto de acción', '90031': 'Plataforma ya elevada al iniciar la orden',
@@ -159,6 +167,8 @@ class Telemetry:
         self.connection = None
         self.pending = None
         self.last_action = 'Sin acciones enviadas'
+        self.cancel_status = ''
+        self.cancel_order_id = None
         self.header_id = 0
         self.position_source = ''
 
@@ -177,8 +187,15 @@ class Telemetry:
         self.online_since = self.pose_stamp = None
         self.connection = status
         if self.pending:
-            self.pending['uncertain'] = True
-            self.last_action = 'Conexión perdida · resultado sin confirmar'
+            self.pending.pop('finished', None)
+            self.uncertain('Conexión perdida')
+
+    def uncertain(self, reason):
+        self.pending['uncertain'] = True
+        if self.pending['kind'] == CANCEL:
+            self.cancel_status = 'Resultado incierto · ' + reason
+        else:
+            self.last_action = reason + ' · resultado sin confirmar'
 
     def invalid(self, topic, reason):
         if topic == self.cfg.topics['visualization']:
@@ -256,23 +273,54 @@ class Telemetry:
         if topic == t['state']:
             self.revision += 1
             self.state, self.state_at = data, at
-            if self.pending and activity_valid(data):
-                matches = [a for a in records(data.get('actionStates'))
-                           if a.get('actionId') == self.pending['id']]
-                if len(matches) == 1:
-                    action = matches[0]
-                    result = action['actionStatus']
-                    self.last_action = self.pending['label'] + ' · ' + result
-                    if action.get('resultDescription'):
-                        self.last_action += ' · ' + str(action['resultDescription'])
-                    if result in TERMINAL:
-                        self.pending = None
+            if activity_valid(data):
+                self.track_action(data)
         if self.pose_stamp is None or stamp >= self.pose_stamp:
             if 'agvPosition' in data or topic == t['visualization']:
                 p = data.get('agvPosition')
                 self.pose, self.pose_at, self.pose_stamp = p if pose_valid(p) else {}, at, stamp
                 self.position_source = 'state' if topic == t['state'] else 'visualization'
         return None
+
+    def track_action(self, state):
+        pending = self.pending
+        if self.cancel_status and (not pending or pending['kind'] != CANCEL):
+            other = state['orderId'] and state['orderId'] != self.cancel_order_id
+            resumed = state['driving'] or state['paused'] or state['nodeStates'] or state['edgeStates']
+            if other or (resumed and self.cancel_status == 'Orden cancelada.'):
+                self.cancel_status = ''
+        if not pending:
+            return
+        action = next((a for a in state['actionStates'] if a['actionId'] == pending['id']), None)
+        if action and action.get('actionType', pending['kind']) != pending['kind']:
+            self.uncertain('Tipo de acción distinto')
+            return
+        result = action['actionStatus'] if action else None
+        if pending['kind'] == CANCEL:
+            if result == 'FAILED':
+                self.cancel_status = 'Cancelación rechazada.'
+                self.pending = None
+                return
+            if state['orderId'] not in ('', self.cancel_order_id):
+                pending['changed_order'] = True
+                self.uncertain('Orden distinta')
+                return
+            # FINISHED y el cese de actividad pueden llegar en mensajes separados.
+            if result == 'FINISHED':
+                pending['finished'] = True
+            idle = (not state['driving'] and not state['paused'] and not state['nodeStates']
+                    and not state['edgeStates'] and state.get('errors') == []
+                    and all(a['actionStatus'] in TERMINAL for a in state['actionStates']))
+            if pending.get('finished') and idle and not pending.get('changed_order'):
+                self.cancel_status = 'Orden cancelada.'
+                self.pending = None
+            return
+        if action:
+            self.last_action = pending['label'] + ' · ' + result
+            if action.get('resultDescription'):
+                self.last_action += ' · ' + str(action['resultDescription'])
+            if result in TERMINAL:
+                self.pending = None
 
     def fresh(self, at, limit):
         return at is not None and 0 <= self.clock() - at <= limit
@@ -309,24 +357,54 @@ class Telemetry:
         if 'FINISHED' in statuses: return 'Acción finalizada'
         return 'Sin tareas pendientes'
 
-    def guard(self, ignore_pending=False):
-        if not self.robot_online: return 'Sin conexión confirmada con el robot'
-        if not self.state_fresh: return 'Esperando state reciente'
-        if self.pending and not ignore_pending: return 'Hay una acción pendiente de confirmar'
+    def guard(self, kind='pick', *, ignore_pending=False):
+        if kind not in ACTION_LABELS: return 'Acción no admitida.'
+        if not self.mqtt: return 'Broker MQTT desconectado.'
+        if not self.subscribed: return 'Suscripciones MQTT sin confirmar.'
+        if not self.robot_online: return 'Robot desconectado o sin confirmar.'
+        if not self.state_fresh: return 'Telemetría ausente o caducada.'
         s = self.state
-        if s.get('operatingMode') != 'AUTOMATIC': return 'El robot debe estar en modo AUTOMATIC'
-        if s.get('driving') is not False or s.get('paused') is not False: return 'Robot en movimiento, en pausa o estado desconocido'
-        if obj(s.get('batteryState')).get('charging') is not False: return 'En carga o estado de carga desconocido'
-        charge = s['batteryState'].get('batteryCharge')
-        if not number(charge) or not 0 <= charge <= 100: return 'Batería sin confirmar'
+        mode = s.get('operatingMode')
+        if mode == 'MANUAL': return MANUAL_REASON
+        if not mode: return 'Telemetría incompleta · falta el modo.'
+        if mode != 'AUTOMATIC': return 'El modo actual no admite órdenes.'
+        if self.pending and not ignore_pending: return 'Hay una acción pendiente de confirmar.'
         safety = obj(s.get('safetyState'))
-        if safety.get('eStop') != 'NONE' or safety.get('fieldViolation') is not False: return 'Seguridad no confirmada (parada / campo de protección)'
-        if not activity_valid(s): return 'Actividad incompleta o desconocida'
-        if s['nodeStates'] or s['edgeStates'] or any(a['actionStatus'] not in TERMINAL for a in s['actionStates']):
-            return 'Hay tareas o acciones pendientes'
-        if not isinstance(s.get('errors'), list): return 'Errores sin confirmar'
-        if s['errors']: return 'Aviso o error activo · revisar diagnóstico'
-        if not self.cfg.write_confirmed: return 'Solo lectura · perfil sin confirmar'
+        if safety.get('eStop') in ('AUTOACK','MANUAL','REMOTE'):
+            return 'Parada de emergencia activa.'
+        if safety.get('fieldViolation') is True: return 'Campo de protección ocupado.'
+        if safety.get('eStop') != 'NONE' or safety.get('fieldViolation') is not False:
+            return 'Telemetría de seguridad incompleta.'
+        battery = obj(s.get('batteryState'))
+        if battery.get('charging') is True: return 'El robot está cargando.'
+        charge = battery.get('batteryCharge')
+        if battery.get('charging') is not False or not number(charge) or not 0 <= charge <= 100:
+            return 'Telemetría de batería incompleta.'
+        if not activity_valid(s) or not isinstance(s.get('errors'), list):
+            return 'Telemetría de actividad incompleta.'
+        if s['errors']: return 'Aviso o error activo · revisar diagnóstico.'
+        if any(a['actionStatus'] not in TERMINAL for a in s['actionStates']):
+            return 'El robot ejecuta una acción incompatible.'
+        if kind == CANCEL:
+            reason = self.cancel_guard()
+            if reason: return reason
+        else:
+            if s['driving']: return 'Robot en movimiento.'
+            if s['paused']: return 'Robot en pausa.'
+            if s['nodeStates'] or s['edgeStates']: return 'Hay una tarea incompatible en curso.'
+        if not self.cfg.write_confirmed: return 'Perfil de escritura pendiente de confirmar.'
+        return ''
+
+    def cancel_guard(self):
+        # El orderId puede persistir al terminar. Una pausa aislada tampoco acredita tarea.
+        s = self.state
+        if not (s['driving'] or s['nodeStates'] or s['edgeStates']):
+            return NO_ORDER
+        if not s['orderId'].strip() or (s['paused'] and s['driving']):
+            return 'No se puede identificar una orden activa compatible.'
+        for key, field in (('nodeStates','nodeId'), ('edgeStates','edgeId')):
+            if any(not isinstance(x.get(field), str) or not x[field].strip() for x in s[key]):
+                return 'Telemetría de la orden incompleta.'
         return ''
 
     def confirmation(self, kind):
@@ -337,14 +415,18 @@ class Telemetry:
         return requested == kind and revision == self.revision and self.fresh(at, 15)
 
     def begin(self, kind):
-        reason = self.guard()
+        reason = self.guard(kind)
         if reason: raise RuntimeError(reason)
         payload = action_payload(self.cfg, kind, self.header_id)
         self.header_id = (self.header_id + 1) % (2**32)
         self.revision += 1  # consumir el permiso, incluso si falla el envío
-        self.pending = {'id': payload['actions'][0]['actionId'], 'label': 'Elevar' if kind == 'pick' else 'Descender',
-                        'at': self.clock(), 'uncertain': False}
-        self.last_action = self.pending['label'] + ' · esperando respuesta del robot'
+        self.pending = {'id': payload['actions'][0]['actionId'], 'kind': kind,
+                        'label': ACTION_LABELS[kind], 'at': self.clock(), 'uncertain': False}
+        if kind == CANCEL:
+            self.cancel_order_id = self.state['orderId']
+            self.cancel_status = WAIT_CANCEL
+        else:
+            self.last_action = ACTION_LABELS[kind] + ' · esperando respuesta del robot'
         return payload
 
     def tick(self):
@@ -353,5 +435,4 @@ class Telemetry:
             deadline = self.connection_at + self.cfg.connection_timeout
             self.lost(expired_at=self.wall() - max(0, self.clock() - deadline))
         if self.pending and self.clock() - self.pending['at'] > self.cfg.action_timeout and not self.pending['uncertain']:
-            self.pending['uncertain'] = True
-            self.last_action = self.pending['label'] + ' · tiempo agotado; resultado no confirmado'
+            self.uncertain('Tiempo agotado')

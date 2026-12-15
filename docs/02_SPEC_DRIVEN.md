@@ -8,7 +8,7 @@
 
 Una pantalla en modo oscuro (grafito y azul), con tarjetas de conexión MQTT, conexión del robot, batería y modo de operación. Vista de posición 2D/3D y coordenadas X/Y/θ; panel lateral de órdenes, plataforma y diagnóstico. El botón de elevar es verde y el de descender rojo, con flechas y texto; los colores se atenúan cuando están bloqueados. El motivo del bloqueo se indica debajo. El rojo de descenso identifica la acción, no una parada de emergencia.
 
-La cuadrícula muestra únicamente coordenadas reales recibidas; no representa paredes ni obstáculos hasta importar el mapa. No hay simulación, navegación entre puntos ni misiones de carga y descarga en esta entrega. En Windows se han superado 42 pruebas aisladas y se ha revisado la interfaz desconectada. La validación física sigue pendiente.
+La cuadrícula muestra únicamente coordenadas reales recibidas; no representa paredes ni obstáculos hasta importar el mapa. No hay simulación, navegación entre puntos ni misiones de carga y descarga en esta entrega. En Windows se han superado 64 pruebas aisladas y se ha revisado la interfaz desconectada. La validación física sigue pendiente.
 
 ## Contrato de comunicación y recuperación
 
@@ -19,7 +19,7 @@ La configuración de p. 2 del manual propone `robot/state`, `robot/visualization
 | state | robot → interfaz | batteryState.batteryCharge, charging; operatingMode; orderId; driving; paused; nodeStates; edgeStates; actionStates; lastNodeId; forkState.forkHeight; errors; safetyState; agvPosition |
 | visualization | robot → interfaz | agvPosition.x, y, theta, positionInitialized, mapId |
 | connection | robot → interfaz | connectionState (ONLINE, OFFLINE, CONNECTIONBROKEN) |
-| instantActions | interfaz → robot | acciones `pick` y `drop` exclusivamente |
+| instantActions | interfaz → robot | `pick`, `drop` y `cancelOrder` |
 
 `state` se reporta típicamente cada 30 s y en cambios, según p. 12. La p. 2 da 10 s para visualization/connection mientras p. 17 indica 30 s como predeterminado. Se elige 75 s para caducidad inicial configurable y 90 s para resultado de acción; verificar periodos del equipo. No se considera `ONLINE` retenido ni estado/pose retenidos como telemetría reciente. El plazo se cuenta desde la recepción en Paho con reloj monotónico, incluyendo la espera en cola. Se exige `timestamp` con zona horaria y `headerId` entero sin signo de 32 bits. Se usa la mayor antigüedad entre la espera local y la diferencia UTC. El cliente rechaza un adelanto superior a 5 s. Los límites son decisiones locales pendientes de medir en aula. Se ordena por topic, admitiendo el paso del contador de su máximo a cero. Rechazar duplicados y retrocesos. No exigir una hora reciente al aviso de pérdida (última voluntad). Ante pérdida de MQTT, OFFLINE, CONNECTIONBROKEN o caducidad de ONLINE, invalidar estado y pose, cancelar permisos y marcar incierta la acción pendiente. Tras recuperar ONLINE, exigir datos nuevos. Una pose sin inicializar o fuera de rango no se dibuja.
 
@@ -38,36 +38,52 @@ Las pp. 5 y 9–10 permiten elevar con `pick` y bajar con `drop` por instantActi
 | actionId | Cadenas numéricas de ejemplo | UUID hexadecimal único de la aplicación, pendiente de verificar. |
 | headerId | Entero | Contador por topic de salida de 32 bits. |
 
-El perfil distribuido solo permite lectura. `write_confirmed` solo se reconoce en `config.local.ini` con todos los campos privados indicados en README. La APK y el cliente usan esquemas INI distintos. Para escribir se exige una configuración privada explícita del destino, identidad, topics y formato de comandos, cotejada con el profesor. La confirmación humana queda vinculada a la maniobra elegida y a la revisión del estado. Caduca a los 15 s o al recibir un nuevo state, perder la conexión o iniciar el envío. Comprobar de nuevo la cola, la conexión y todas las protecciones antes de publicar. Se exige AUTOMATIC, driving y paused falsos, batería entre 0 y 100 sin carga eléctrica, eStop NONE, fieldViolation falso, listas de nodos, aristas y errores vacías, y acciones anteriores terminales con identificadores únicos. No probar variantes mediante maniobras.
+El perfil distribuido solo permite lectura. `write_confirmed` solo se reconoce en `config.local.ini` con todos los campos privados indicados en README. La APK y el cliente usan esquemas INI distintos. Para escribir se exige una configuración privada explícita del destino, identidad, topics y formato de comandos, cotejada con el profesor. La confirmación humana queda vinculada a la maniobra elegida y a la revisión del estado. Caduca a los 15 s o al recibir un nuevo state, perder la conexión o iniciar el envío. Comprobar de nuevo la cola, la conexión y todas las protecciones antes de publicar. Para la plataforma se exige AUTOMATIC, driving y paused falsos, batería entre 0 y 100 sin carga eléctrica, eStop NONE, fieldViolation falso, listas de nodos, aristas y errores vacías, y acciones anteriores terminales con identificadores únicos. No probar variantes mediante maniobras.
 
 QoS 0 y retain=false para no retransmitir una acción física automáticamente al reconectar. No se considera entrega garantizada; se observa el `actionId` en `state.actionStates`. `FINISHED` y `FAILED` se muestran según el robot. No se deduce el éxito por altura, tiempos ni confirmación de publicación. Acción incierta bloquea el control hasta resolución. No se publica automáticamente al arrancar, al conectar o al cerrar. Una pérdida de señal, error de publicación o espera superior a 90 s deja el resultado incierto. Hace falta un estado terminal correlacionado o revisión física explícita del operador con condiciones vigentes. El seguimiento reside en memoria durante la sesión.
+
+### Bloqueos y cancelación de la orden actual
+
+R11. Un intento sobre un control deshabilitado solo explica el bloqueo durante seis segundos en el panel central. En MANUAL el aviso ámbar integrado lleva el título «Orden no enviada.» y el texto «El robot se encuentra en modo manual. Cambia a modo automático para ejecutar órdenes.». Se distingue entre broker, robot, suscripciones, estado caducado o incompleto, modo, carga, tarea, parada, campo, errores y perfil. Las comprobaciones se repiten en la capa de publicación, aunque se invoque sin la interfaz.
+
+R12. Según las pp. 5 y 8–9, el T300 admite cancelar la tarea actual por instantActions. Se usa una acción con actionType `cancelOrder`, actionDescription `TaskAction`, blockingType `HARD`, actionParameters `[]` y actionId único. Se mantiene la cabecera del perfil confirmado. La p. 9 no envía orderId como parámetro. El cliente conserva el identificador de la orden para mostrarlo al operador y controlar cambios. Si el robot cambia de tarea antes de que se reciba el cambio, el cliente no puede garantizar a qué orden se aplicará la solicitud.
+
+El manual no enumera todas las precondiciones. Como política conservadora, se exige estado válido, AUTOMATIC, perfil verificado para esta acción, batería válida sin carga eléctrica, seguridad libre, sin errores ni acciones no terminales ni solicitudes pendientes. Hace falta orderId no vacío y evidencia de ejecución por desplazamiento o nodos/aristas pendientes identificados. Es admisible una orden en movimiento o en pausa con recorrido pendiente. El identificador persistente o la pausa por sí solos no bastan. Se conserva el bloqueo de elevación y descenso durante una tarea. No se presupone que cancelOrder interrumpa pick o drop.
+
+R13. El diálogo identifica la orden y requiere permiso explícito. Todo nuevo state invalida ese permiso. Se comunica por separado que Paho aceptó la solicitud y que se espera al robot. Se exige FINISHED del actionId de cancelación y cese de actividad de la orden, sin otra orden contradictoria. FAILED del ID correspondiente indica rechazo. Los códigos 90017 y 90019 ayudan al diagnóstico, sin atribuirlos por sí solos a esta solicitud. La pérdida de comunicación, el plazo agotado o un envío incierto bloquean nuevos intentos. Tras perder la conexión, un FINISHED anterior sin cese de actividad requiere nueva evidencia correlacionada. Si reaparece actividad, se retira la indicación anterior de éxito. No hay reenvío. Una revisión física nunca se presenta como confirmación del robot. Cancelar una tarea no es una parada de emergencia.
 
 ## Criterios de aceptación
 
 | ID | Criterio |
 |---|---|
-| A01 | Sin conexión, los indicadores carecen de valores ficticios y ambas flechas están bloqueadas. |
+| A01 | Sin conexión, los indicadores carecen de valores ficticios y los tres controles están bloqueados. |
 | A02 | El broker y el robot tienen indicadores independientes. La lectura requiere ONLINE vigente de la identidad exacta y un state posterior. |
 | A03 | La batería y el modo coinciden con el equipo, teniendo en cuenta la escala de la APK. Se indica si está cargando. |
 | A04 | La actividad se calcula con state aunque persista el orderId de una tarea finalizada. |
 | A05 | La posición inicializada, finita y reciente se muestra en 2D y 3D. El ángulo pasa de radianes a grados. |
 | A06 | Con datos de seguridad completos y permiso del operador, una pulsación confirmada de cada flecha produce un solo comando en el topic correcto. |
 | A07 | Únicamente el actionId correspondiente permite asociar el resultado a la maniobra. |
-| A08 | No se permite actuar en manual, movimiento, carga, pausa, E-stop, campo ocupado, tareas pendientes o datos incompletos/antiguos. |
+| A08 | Las flechas se bloquean en manual, movimiento, carga, pausa, E-stop, campo ocupado, tareas pendientes o datos incompletos o antiguos. |
 | A09 | En desconexión o timeout se bloquean las flechas y no hay reenvío automático. |
 | A10 | La aplicación se abre sin mapa real y permite cambio de vista sin generar órdenes. |
 | A11 | El alumno prueba el equipo inmóvil con el profesor y el área despejada. El resultado se anota en la bitácora. |
 | A12 | Tras pérdida y nuevo ONLINE, estado y posición anteriores siguen invalidados hasta recibir datos posteriores. |
 | A13 | El perfil provisional, una confirmación vencida, cambios de estado, cola pendiente o datos de control inválidos bloquean el envío. |
 | A14 | Duplicados y mensajes retrasados no renuevan la vigencia. Se identifica cada suscripción rechazada. |
+| A15 | En MANUAL los tres controles explican el bloqueo en ámbar y ninguna ruta de envío publica. |
+| A16 | Solo una orden activa compatible permite confirmar una solicitud de cancelación, ligada al estado vigente. |
+| A17 | El cliente distingue espera, rechazo y cancelación confirmada por ID y cese de actividad. |
+| A18 | Una desconexión o un plazo vencido mantienen el bloqueo y nunca generan otra cancelación. |
 
 ## Evidencias y validación pendiente
 
-El 15/12/2026 se ejecutaron 10 pruebas originales y 32 nuevas en Windows con Python 3.15.0, Tk 9.0 y Paho 2.2.0. Se probaron en aislamiento los cortes, el orden temporal, los callbacks, la presentación del estado de órdenes, los bloqueos y la correlación de resultados. La captura V3 documenta A01 y se comprobó el cambio de vista de A10 sin conexión.
+El 15/12/2026 se ejecutaron 10 pruebas originales y 32 nuevas en la segunda iteración en Windows con Python 3.15.0, Tk 9.0 y Paho 2.2.0. Se probaron en aislamiento los cortes, el orden temporal, los callbacks, la presentación del estado de órdenes, los bloqueos y la correlación de resultados. La captura V3 documenta A01 y se comprobó el cambio de vista de A10 sin conexión.
+
+La tercera iteración añade 22 casos y conserva las 42 pruebas anteriores. Resultado de la suite completa en Windows el 15/12/2026: 64/64 sin sockets. Se probaron el bloqueo manual, el cambio de orden o de modo durante el diálogo, el contrato de la p. 9, la correlación, el rechazo, la pérdida de conexión y la prevención de duplicados. Se revisó el aviso en los tres controles deshabilitados con MQTT desconectado. Las condiciones de cancelación son decisiones conservadoras del cliente pendientes de contraste con el firmware.
 
 En el aula, cotejar primero la configuración del T300, la hora, las frecuencias y las lecturas. Solo el alumno con el profesor podrá validar A11 y las acciones en un equipo inmóvil, sin carga, con zona libre y parada física accesible. Registrar por separado aceptación local, respuesta del robot y movimiento observado. Los resultados físicos siguen pendientes en 04_CHECKLIST.md.
 
-Fuentes principales: manual PUDU suministrado (pp. 2–5, 7, 9–10 y 12–18) y [VDA 5050, versión 2.0.0, §6.2](https://github.com/VDA5050/VDA5050/blob/2.0.0/VDA5050_EN_V1.md#MchsaQ) como contraste para QoS.
+Fuentes principales: manual PUDU suministrado (pp. 2–5, 7–10 y 12–18) y [VDA 5050, versión 2.0.0, §6.2](https://github.com/VDA5050/VDA5050/blob/2.0.0/VDA5050_EN_V1.md#MchsaQ) como contraste para QoS.
 
 ## Futuro: mapa real
 

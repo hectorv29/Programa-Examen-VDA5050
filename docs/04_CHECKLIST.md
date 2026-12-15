@@ -27,6 +27,18 @@ Implementado significa que existe código. La prueba local verifica lógica aisl
 - [x] PDF de cuatro páginas revisado con la captura V3, la tabla del perfil y los criterios A01–A14.
 - [x] Revisión de Git, credenciales vacías y exclusiones del manual y la configuración privada. Sin commit ni push.
 
+## Tercera iteración · avisos y cancelación
+
+| Requisito | Implementación | Verificación local | Validación física |
+|---|---|---|---|
+| R11 / A15 | Aviso ámbar y bloqueo en tres capas | Intento en MANUAL, motivos de rechazo y cambio durante la confirmación | Pendiente |
+| R12 / A16 | Botón integrado, confirmación y mensaje PUDU | Orden compatible, ausencia de orden, perfil, tarea distinta y doble pulsación | Pendiente |
+| R13 / A17–A18 | Seguimiento por ID y actividad | Respuesta tardía, rechazo, corte, plazo vencido y ausencia de reenvío | Pendiente |
+
+- [x] 64/64 pruebas sin sockets, con los 42 casos de la revisión 5662607 y 22 nuevos.
+- [x] Compilación en memoria y comprobación de la ventana a 1120 × 735 y 910 × 710. Avisos de los tres controles desconectados sin publicación.
+- [x] Captura V3 y PDF de cinco páginas con A01–A18.
+
 ## Validación física en el aula (no realizada)
 
 | Prueba | Resultado esperado | Resultado real |
@@ -40,7 +52,9 @@ Implementado significa que existe código. La prueba local verifica lógica aisl
 | Lectura | % batería y modo coinciden con pantalla PUDU | Pendiente |
 | Orden | Estado real y actividad coinciden | Pendiente |
 | Coordenadas | X/Y/theta coinciden con telemetría; vista 2D/3D consistente | Pendiente |
-| Manual | Flechas bloqueadas | Pendiente |
+| Manual | Los tres controles bloqueados y aviso ámbar exacto sin publicación | Pendiente |
+| Cancelación | Verificar clases de tarea compatibles, autorización, estado, respuesta por ID y cese efectivo con el profesor | Pendiente |
+| Cancelación incierta | Revisar registros autorizados de cortes o falta de respuesta, sin provocar fallos físicos | Pendiente |
 | Automático seguro | Flechas disponibles solo sin maniobra/tarea/carga y con seguridad reportada | Pendiente |
 | Elevar | Un pick, subida física y resultado confirmado | Pendiente |
 | Descender | Un drop, bajada física y resultado confirmado | Pendiente |

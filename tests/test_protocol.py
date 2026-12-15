@@ -8,7 +8,7 @@ import socket
 from main import App
 from mqtt_link import MQTTLink
 from dataclasses import replace
-from protocol import Config, Telemetry, action_payload, error_text
+from protocol import Config, Telemetry, action_payload, error_text, CANCEL, MANUAL_REASON
 
 
 class ProtocolTest(unittest.TestCase):
@@ -504,6 +504,288 @@ class ProtocolTest(unittest.TestCase):
             app.link.publish(self.m, 'drop', token)
         self.assertIsNone(self.m.pending)
         app.link.client.publish.assert_not_called()
+
+    # Cancelación de tareas y avisos. Nunca se inicia un cliente de red real.
+    def active_order(self, **changes):
+        self.online()
+        self.send('state', {**self.state, 'orderId':'ruta-1', 'driving':True, **changes})
+
+    def cancel_result(self, status, **changes):
+        action = {'actionType': CANCEL, 'actionId':self.m.pending['id'], 'actionStatus':status}
+        self.send('state', {**self.state, 'orderId':'ruta-1', 'actionStates':[action], **changes})
+
+    def test_manual_blocks_ui_model_and_transport(self):
+        self.active_order(operatingMode='MANUAL')
+        app = self.app_without_network()
+        message = 'El robot se encuentra en modo manual. Cambia a modo automático para ejecutar órdenes.'
+        with patch('main.messagebox.askyesno') as ask:
+            for kind in ('pick','drop',CANCEL,'order'):
+                app.send(kind)
+                if kind != 'order':
+                    self.assertEqual(app.notice_message, message)
+                    app.log_event.assert_called_with('Orden no enviada. ' + message)
+                with self.assertRaises(RuntimeError):
+                    self.m.begin(kind)
+                with self.assertRaises(RuntimeError):
+                    app.link.publish(self.m, kind, self.m.confirmation(kind))
+            ask.assert_not_called()
+        app.link.client.publish.assert_not_called()
+        self.assertIsNone(self.m.pending)
+
+    def test_click_disabled_control_only_explains(self):
+        self.active_order(operatingMode='MANUAL')
+        app = self.app_without_network()
+        btn = Mock()
+        btn.cget.return_value = 'disabled'
+        for kind in ('pick', 'drop', CANCEL):
+            self.assertEqual(app.explain_disabled(btn, kind), 'break')
+            self.assertEqual(app.notice_message, MANUAL_REASON)
+            self.assertGreater(app.notice_until, self.now)
+        app.link.client.publish.assert_not_called()
+
+    def test_manual_during_confirmation(self):
+        app = self.app_without_network()
+        def manual(*args, **kwargs):
+            self.queue_state(app, operatingMode='MANUAL')
+            return True
+        with patch('main.messagebox.askyesno', side_effect=manual) as ask:
+            for kind in ('pick','drop',CANCEL):
+                if kind == CANCEL:
+                    self.active_order()
+                else:
+                    self.online()
+                app.send(kind)
+                self.assertEqual(app.notice_message, MANUAL_REASON)
+            self.assertEqual(ask.call_count, 3)
+        app.link.client.publish.assert_not_called()
+
+    def test_connection_and_telemetry_notices(self):
+        self.m.reset_link('corte')
+        self.assertIn('Broker MQTT', self.m.guard())
+        self.m.mqtt = True
+        self.assertIn('Suscripciones', self.m.guard())
+        self.m.subscribed = True
+        self.assertIn('Robot desconectado', self.m.guard())
+        self.send('connection', {'connectionState':'ONLINE'})
+        self.assertIn('caducada', self.m.guard())
+        self.send('state', {**self.state, 'paused':None})
+        self.assertIn('incompleta', self.m.guard())
+        self.m.cfg = replace(self.cfg, write_confirmed=False)
+        self.active_order()
+        self.assertIn('Perfil de escritura', self.m.guard(CANCEL))
+
+    def test_specific_rejection_reasons(self):
+        self.online()
+        for change, reason in [
+            ({'safetyState':{'eStop':'REMOTE','fieldViolation':False}}, 'Parada de emergencia'),
+            ({'safetyState':{'eStop':'NONE','fieldViolation':True}}, 'Campo de protección'),
+            ({'safetyState':{}}, 'seguridad incompleta'),
+            ({'batteryState':{'charging':True,'batteryCharge':60}}, 'cargando'),
+            ({'batteryState':{}}, 'batería incompleta'),
+            ({'nodeStates':[{'nodeId':'A'}]}, 'tarea incompatible'),
+            ({'operatingMode':'SERVICE'}, 'modo actual'),
+            ({'errors':[{'errorType':90029}]}, 'error activo')]:
+            with self.subTest(change=change):
+                self.send('state', {**self.state, **change})
+                self.assertIn(reason, self.m.guard())
+
+    def test_cancel_no_current_order(self):
+        self.online()
+        app = self.app_without_network()
+        with patch('main.messagebox.askyesno') as ask:
+            for changes in ({}, {'orderId':'anterior'}, {'orderId':'anterior','paused':True}):
+                self.send('state',{**self.state, **changes})
+                app.send(CANCEL)
+                self.assertEqual(app.notice_message, 'No hay ninguna orden activa.')
+                with self.assertRaises(RuntimeError):
+                    app.link.publish(self.m, CANCEL, self.m.confirmation(CANCEL))
+            ask.assert_not_called()
+        app.link.client.publish.assert_not_called()
+
+    def test_cancel_requires_compatible_order(self):
+        app = self.app_without_network()
+        for changes in ({'orderId':' '}, {'paused':True}, {'edgeStates':[{}]},
+                        {'nodeStates':[{'nodeId':None}]}, {'errors':[{'errorType':90025}]},
+                        {'safetyState':None}, {'batteryState':{'batteryCharge':50,'charging':True}}):
+            self.active_order(**changes)
+            app.send(CANCEL)
+            self.assertIn('No se puede solicitar la cancelación.', app.notice_message)
+            with self.assertRaises(RuntimeError):
+                app.link.publish(self.m,CANCEL,self.m.confirmation(CANCEL))
+        app.link.client.publish.assert_not_called()
+
+    def test_cancel_moving_and_paused_orders_only(self):
+        for changes in ({}, {'driving':False,'paused':True,'nodeStates':[{'nodeId':'A'}]},
+                        {'driving':False,'edgeStates':[{'edgeId':'A-B'}]}):
+            self.active_order(**changes)
+            self.assertFalse(self.m.guard(CANCEL))
+            for kind in ('pick','drop'):
+                self.assertTrue(self.m.guard(kind))
+                with self.assertRaises(RuntimeError):
+                    self.m.begin(kind)
+
+    def test_cancel_does_not_interrupt_platform(self):
+        for kind in ('pick','drop'):
+            self.active_order(actionStates=[{'actionType':kind,'actionStatus':'RUNNING','actionId':'lift'}])
+            self.assertIn('acción incompatible', self.m.guard(CANCEL))
+        self.online()
+        self.m.begin('pick')
+        self.active_order()
+        with self.assertRaises(RuntimeError):
+            self.m.begin(CANCEL)
+
+    def test_cancel_requires_private_profile(self):
+        self.active_order()
+        self.m.cfg = replace(self.cfg, write_confirmed=False)
+        link = MQTTLink(self.m.cfg)
+        link.client = Mock()
+        with self.assertRaisesRegex(RuntimeError,'Perfil'):
+            link.publish(self.m, CANCEL, self.m.confirmation(CANCEL))
+        link.client.publish.assert_not_called()
+
+    def test_cancel_pudu_message_and_no_duplicates(self):
+        self.active_order()
+        app = self.app_without_network()
+        with patch('main.messagebox.askyesno', return_value=True) as ask:
+            app.send(CANCEL)
+            app.send(CANCEL)
+            ask.assert_called_once()
+            self.assertIn('ruta-1', ask.call_args.args[1])
+            self.assertEqual(ask.call_args.kwargs['default'], 'no')
+        app.link.client.publish.assert_called_once()
+        (topic, body), options = app.link.client.publish.call_args
+        self.assertEqual(topic, self.cfg.topics['instantActions'])
+        self.assertEqual(options, {'qos':0, 'retain':False})
+        payload = json.loads(body)
+        self.assertIn('timeStamp',payload)
+        self.assertEqual(payload['version'],self.cfg.version)
+        self.assertNotIn('orderId',payload)
+        self.assertEqual(payload['actions'], [{'actionId':self.m.pending['id'],
+            'actionType':'cancelOrder','actionDescription':'TaskAction',
+            'blockingType':'HARD','actionParameters':[]}])
+        self.assertTrue(any('Solicitud de cancelación enviada.' in c.args[0] for c in app.log_event.call_args_list))
+        self.assertEqual(self.m.cancel_status,'Esperando confirmación del robot.')
+
+    def test_declined_cancel_not_sent(self):
+        self.active_order()
+        app = self.app_without_network()
+        with patch('main.messagebox.askyesno', return_value=False):
+            app.send(CANCEL)
+        app.link.client.publish.assert_not_called()
+        self.assertIsNone(self.m.pending)
+
+    def test_cancel_order_changed_during_confirmation(self):
+        self.active_order()
+        app = self.app_without_network()
+        def changed(*args, **kwargs):
+            self.queue_state(app, orderId='otra', driving=True)
+            return True
+        with patch('main.messagebox.askyesno', side_effect=changed):
+            app.send(CANCEL)
+        app.link.client.publish.assert_not_called()
+        self.assertIsNone(self.m.pending)
+
+    def test_cancel_needs_id_and_end_of_activity(self):
+        self.active_order()
+        self.m.begin(CANCEL)
+        self.send('state', self.state)
+        self.send('state', {**self.state, 'actionStates':[{'actionId':'otra','actionStatus':'FINISHED'}]})
+        self.assertIsNotNone(self.m.pending)
+        self.cancel_result('RUNNING')
+        self.cancel_result('FINISHED', driving=True)
+        self.assertIsNotNone(self.m.pending)
+        self.assertNotEqual(self.m.cancel_status, 'Orden cancelada.')
+        self.send('state', self.state)
+        self.assertEqual(self.m.cancel_status, 'Orden cancelada.')
+        self.assertIsNone(self.m.pending)
+
+    def test_cancel_rejected_by_robot(self):
+        self.active_order()
+        self.m.begin(CANCEL)
+        self.cancel_result('FAILED', driving=True, errors=[{'errorType':90019}])
+        self.assertEqual(self.m.cancel_status,'Cancelación rechazada.')
+        self.assertIsNone(self.m.pending)
+        self.assertTrue(self.m.guard(CANCEL))
+
+    def test_unrelated_warning_is_not_a_result(self):
+        self.active_order()
+        self.m.begin(CANCEL)
+        self.send('state',{**self.state,'errors':[{'errorType':90019}]})
+        self.assertIn('No hay orden',error_text({'errorType':90019}))
+        self.assertIsNotNone(self.m.pending)
+        self.assertEqual(self.m.cancel_status,'Esperando confirmación del robot.')
+
+    def test_cancel_wrong_type_and_other_order(self):
+        self.active_order()
+        self.m.begin(CANCEL)
+        action = {'actionId':self.m.pending['id'],'actionStatus':'FINISHED','actionType':'drop'}
+        self.send('state',{**self.state,'actionStates':[action]})
+        self.assertTrue(self.m.pending['uncertain'])
+        self.cancel_result('FINISHED',orderId='otra')
+        self.send('state',self.state)
+        self.assertTrue(self.m.pending['uncertain'])
+        self.assertIn('incierto',self.m.cancel_status)
+
+    def test_cancel_disconnection_without_replay(self):
+        self.active_order()
+        app = self.app_without_network()
+        app.link.publish(self.m,CANCEL,self.m.confirmation(CANCEL))
+        self.send('connection', {'connectionState':'CONNECTIONBROKEN'})
+        self.assertIn('incierto', self.m.cancel_status)
+        self.active_order()
+        self.assertTrue(self.m.guard(CANCEL))
+        self.cancel_result('FINISHED',orderId='')
+        self.assertIsNone(self.m.pending)
+        self.assertEqual(self.m.cancel_status, 'Orden cancelada.')
+        app.link.client.publish.assert_called_once()
+
+    def test_cancel_timeout_and_operator_review(self):
+        self.active_order()
+        self.m.begin(CANCEL)
+        for _ in range(2):
+            self.now += 46
+            self.online()
+        self.m.tick()
+        self.assertIn('incierto', self.m.cancel_status)
+        self.assertTrue(self.m.guard())
+        app = self.app_without_network()
+        with patch('main.messagebox.askyesno', return_value=True):
+            app.resolve_action()
+        self.assertIsNone(self.m.pending)
+        self.assertIn('revisada', self.m.cancel_status)
+        self.assertNotIn('cancelada', self.m.cancel_status)
+
+    def test_cancel_publish_error_is_uncertain(self):
+        self.active_order()
+        app = self.app_without_network()
+        app.link.client.publish.return_value.rc = 4
+        with patch('main.messagebox.askyesno', return_value=True):
+            app.send(CANCEL)
+            app.send(CANCEL)
+        self.assertTrue(self.m.pending['uncertain'])
+        self.assertIn('incierto', self.m.cancel_status)
+        app.link.client.publish.assert_called_once()
+
+    def test_partial_result_cannot_cross_disconnection(self):
+        self.active_order()
+        self.m.begin(CANCEL)
+        self.cancel_result('FINISHED', driving=True)
+        self.m.reset_link('corte')
+        self.m.mqtt = self.m.subscribed = True
+        self.online()
+        self.assertIn('incierto', self.m.cancel_status)
+        self.assertIsNotNone(self.m.pending)
+        self.cancel_result('FINISHED')
+        self.assertEqual(self.m.cancel_status, 'Orden cancelada.')
+
+    def test_cancel_success_clears_on_new_activity(self):
+        self.active_order()
+        self.m.begin(CANCEL)
+        self.cancel_result('FINISHED')
+        self.assertEqual(self.m.cancel_status, 'Orden cancelada.')
+        self.send('state', {**self.state, 'orderId':'ruta-1','driving':True})
+        self.assertEqual(self.m.cancel_status, '')
+        self.assertEqual(self.m.order_status(), 'En movimiento')
 
 
 if __name__=='__main__': unittest.main()

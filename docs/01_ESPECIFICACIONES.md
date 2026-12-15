@@ -23,6 +23,9 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 | R08 | Descenso | Flecha abajo que solicita `drop` y comprueba el resultado por `actionId`. |
 | R09 | Vista | Cuadrícula 2D y proyección 3D con modelo esquemático del T300. |
 | R10 | Robustez | UI sin bloqueo por red, reconexión, datos caducados y errores visibles; ninguna acción automática. |
+| R11 | Aviso de bloqueo | Explicar en ámbar por qué se impide cada intento, sin publicar en MANUAL ni con protecciones incumplidas. |
+| R12 | Cancelación | Añadir «⏹ Cancelar orden» al panel de ejecución. Solicitar cancelOrder solo para una orden activa compatible y con permiso humano. |
+| R13 | Resultado de cancelación | Diferenciar solicitud, espera, rechazo, incertidumbre y cancelación acreditada por el robot. |
 
 ## Condiciones de aceptación tras la auditoría del 15/12/2026
 
@@ -30,6 +33,8 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 - R03–R06. Mostrar solo datos reales y vigentes. Indicar actividad desconocida ante estados incompletos. Comparar la batería reportada con la escala configurada en la APK y verificar la orientación del mapa.
 - R07–R08. Arrancar en solo lectura con la configuración distribuida. Exigir perfil y destinatario confirmados en privado, estado completo, robot automático e inmóvil, sin pausa, carga eléctrica, tareas ni errores activos, seguridad confirmada y permiso humano vigente. No repetir acciones ni deducir ejecución de la publicación.
 - R09–R10. Conservar la V3. Una pérdida de señal, datos contradictorios o una cola atrasada no deben autorizar el control. Identificar fallos de conexión y mantener bloqueado un resultado incierto.
+- R11. Al intentar interactuar en MANUAL, mostrar «Orden no enviada.» y «El robot se encuentra en modo manual. Cambia a modo automático para ejecutar órdenes.». Diferenciar la pérdida de MQTT, la del robot, telemetría, tareas, carga, perfil y seguridad.
+- R12–R13. El botón rojo oscuro con texto blanco se atenúa cuando no está disponible. Conservar las condiciones de plataforma. Cancelar se refiere a la tarea actual del T300, sin iniciar rutas, interrumpir acciones instantáneas de plataforma ni sustituir la parada física.
 - Implementación, prueba local y validación física se registran por separado en 04_CHECKLIST.md. Las maniobras solo se validan en aula con el profesor.
 
 ## Interfaz V3
@@ -41,6 +46,7 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 │ MQTT         │ Robot        │ Batería      │ Modo          │
 ├──────────────┴──────────────┴──────────────┴───────────────┤
 │ Posición en el mapa    [Centrar] [2D] [3D]│ Orden actual │
+│                                            │ ⏹ Cancelar  │
 │                                            ├─────────────┤
 │        Cuadrícula + representación T300    │ ↑ Elevar    │
 │        Posición real, sin plano inventado  │ ↓ Descender │
@@ -52,7 +58,7 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 
 Paleta: fondo `#111318`, paneles `#1B1E25`, acento azul `#3466D6`; verde para conexión confirmada, ámbar para espera/bloqueo. En V3, elevar es verde y descender rojo, con tonos atenuados durante el bloqueo. Se conserva la distribución y la tipografía Segoe UI. Ventana principal única y adaptación a portátiles. Referencia visual: [PUDU T300 con elevación](https://www.pudurobotics.com/es/products/pudut300) (sección de producto y fotos del modelo). Dimensiones del fabricante 835 × 500 × 1350 mm; la versión WTIDL1 declara elevación de 60 mm. El modelo visual incluye base rectangular, plataforma, mástil y cabezal. Es una representación aproximada, no un CAD ni un cálculo de colisiones.
 
-La captura de Aules muestra el perfil provisional en solo lectura y la ventana desconectada. La revisión local en Windows se realizó a 1536 × 864 puntos lógicos, con ventana de 1120 × 735 y tamaño mínimo de 910 × 710. La validación presencial de R01–R10 sigue abierta.
+La captura de Aules muestra el perfil provisional en solo lectura y la ventana desconectada. La revisión local en Windows se realizó a 1536 × 864 puntos lógicos, con ventana de 1120 × 735 y tamaño mínimo de 910 × 710. La validación presencial de R01–R13 sigue abierta.
 
 ## Fuera de alcance en esta entrega
 
@@ -66,6 +72,6 @@ La cuadrícula de coordenadas inicial facilita la posterior integración del map
 ## Fuentes y restricciones
 
 - Enunciado del profesor transmitido por el alumno.
-- Manual suministrado: `VDA5050 Instruction Manual.pdf`, páginas 2, 4–5, 10, 12–18.
+- Manual suministrado: `VDA5050 Instruction Manual.pdf`, páginas 2, 4–5, 8–10, 12–18.
 - Página oficial del PUDU T300: referencia de forma y dimensiones.
 - La configuración del robot real y su comportamiento deben confirmarse en el aula.
