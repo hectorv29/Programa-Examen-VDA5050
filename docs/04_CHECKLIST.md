@@ -39,6 +39,21 @@ Implementado significa que existe código. La prueba local verifica lógica aisl
 - [x] Compilación en memoria y comprobación de la ventana a 1120 × 735 y 910 × 710. Avisos de los tres controles desconectados sin publicación.
 - [x] Captura V3 y PDF de cinco páginas con A01–A18.
 
+## Cuarta iteración · nitidez en Windows
+
+- [x] R14 / A19. Medidas antes y después en el mismo equipo. De 96 DPI y 1536 × 864 virtuales a Per-Monitor V2 con 120 DPI y 1920 × 1080. Escala automática de Tk de 1,33465 a 1,66831.
+- [x] R15 / A20. Tamaños inicial, mínimo y dos anchos intermedios, maximización y restauración. Sin recortes detectados en los textos y mandos revisados. Registro visible, avisos de los tres controles bloqueados y vistas 2D/3D comprobados sin conexión.
+
+| Escala | Inicio, área cliente | Mínimo | Método |
+|---|---|---|---|
+| 100 % | 1120 × 735 | 910 × 710 | Tk a 96 DPI, área útil de prueba de 1920 × 1032 |
+| 125 % | 1400 × 919 | 1138 × 888 | Windows a 120 DPI, área útil medida de 1920 × 1020 |
+| 150 % | 1680 × 930 | 1365 × 930 | Tk a 144 DPI, área útil de prueba de 1920 × 1008 |
+
+- [x] 74/74 pruebas unitarias sin sockets, con los 64 casos anteriores intactos y 10 nuevos en `tests/test_display.py`. Las verificaciones de ventana son adicionales a la suite.
+- [x] R15 / A21. PNG real en solo lectura de 1402 × 958 píxeles. PDF de seis páginas renderizado y revisado. Imagen de portada extraída e idéntica en dimensiones y valores RGB.
+- [ ] Verificar Windows al 100 % y 150 % en pantallas configuradas a esas escalas y el cambio en caliente entre monitores. La maximización se realizó siempre con el escritorio real al 125 %.
+
 ## Validación física en el aula (no realizada)
 
 | Prueba | Resultado esperado | Resultado real |

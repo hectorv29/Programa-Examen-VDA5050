@@ -29,3 +29,14 @@ Se parte de la revisión 5662607 con 42 pruebas. Se mantienen pendientes las fas
 | 3 | Integrar el aviso ámbar y el botón en V3 con seguimiento por actionId | Implementado y revisado sin red |
 | 4 | Mantener las 42 pruebas y ampliar la regresión sin red. Revisar la interfaz y las entregas | 64/64 pruebas. PDF y captura actualizados |
 | 5 | Verificar con el profesor la compatibilidad de cada tipo de orden, las respuestas y la cancelación efectiva | Pendiente de aula |
+
+## Cuarta iteración · nitidez en Windows
+
+Partida en 39d2432. Se limita el cambio a presentación, pruebas y documentación. Se mantienen MQTT, VDA5050 y las condiciones de envío.
+
+1. Medir resolución lógica y física, contexto DPI, escala de Tk y marco de la ventana antes de modificar la V3. Definir R14–R15 y A19–A21.
+2. Configurar el proceso antes de Tk, limitar la geometría al área útil y ajustar fuentes, iconos y dibujo del Canvas.
+3. Conservar las 64 pruebas y añadir cobertura gráfica. Verificar los tres factores, el redimensionado y las vistas, indicando qué se observa directamente en Windows.
+4. Capturar la ventana desconectada, insertar sus píxeles originales en el PDF y revisar las páginas. Registrar las evidencias en el checklist y la bitácora.
+
+**Cierre local del 15/12/2026.** Pasos 1–4 completados. Pasaron 74/74 pruebas. El portátil permaneció al 125 %. Se reprodujeron las otras dos escalas en Tk. Quedan pendientes el contraste físico al 100 % y 150 %, el cambio entre monitores y las fases de aula.

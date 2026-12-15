@@ -26,6 +26,8 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 | R11 | Aviso de bloqueo | Explicar en ámbar por qué se impide cada intento, sin publicar en MANUAL ni con protecciones incumplidas. |
 | R12 | Cancelación | Añadir «⏹ Cancelar orden» al panel de ejecución. Solicitar cancelOrder solo para una orden activa compatible y con permiso humano. |
 | R13 | Resultado de cancelación | Diferenciar solicitud, espera, rechazo, incertidumbre y cancelación acreditada por el robot. |
+| R14 | Nitidez en Windows | Dibujar la V3 a la resolución de la pantalla, sin ampliar una imagen de la ventana ni cambiar el escalado del sistema. |
+| R15 | Adaptación y entrega | Mantener textos, controles y diagnóstico visibles en ventana y maximizada. Entregar la captura nativa sin pérdidas en PNG y PDF. |
 
 ## Condiciones de aceptación tras la auditoría del 15/12/2026
 
@@ -58,7 +60,7 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 
 Paleta: fondo `#111318`, paneles `#1B1E25`, acento azul `#3466D6`; verde para conexión confirmada, ámbar para espera/bloqueo. En V3, elevar es verde y descender rojo, con tonos atenuados durante el bloqueo. Se conserva la distribución y la tipografía Segoe UI. Ventana principal única y adaptación a portátiles. Referencia visual: [PUDU T300 con elevación](https://www.pudurobotics.com/es/products/pudut300) (sección de producto y fotos del modelo). Dimensiones del fabricante 835 × 500 × 1350 mm; la versión WTIDL1 declara elevación de 60 mm. El modelo visual incluye base rectangular, plataforma, mástil y cabezal. Es una representación aproximada, no un CAD ni un cálculo de colisiones.
 
-La captura de Aules muestra el perfil provisional en solo lectura y la ventana desconectada. La revisión local en Windows se realizó a 1536 × 864 puntos lógicos, con ventana de 1120 × 735 y tamaño mínimo de 910 × 710. La validación presencial de R01–R13 sigue abierta.
+R14–R15. Se toma como referencia la V3 de 1120 × 735 a 96 DPI, con mínimo de 910 × 710 sujeto al área útil. Comprobar 1920 × 1080 al 100 %, 125 % y 150 %, distinguiendo la escala real de las pruebas de dimensiones. Conservar Segoe UI, la distribución, los avisos integrados y los colores de los mandos. La captura de Aules debe mostrar el perfil provisional desconectado en solo lectura. La validación presencial de R01–R13 sigue abierta.
 
 ## Fuera de alcance en esta entrega
 

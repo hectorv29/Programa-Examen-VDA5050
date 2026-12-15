@@ -7,7 +7,11 @@ Aplicación de escritorio para supervisar un PUDU T300 y solicitar la elevación
 - [Especificación técnica](docs/SpecDriven_PUDU_T300.pdf)
 - [Captura real de la interfaz V3 en Windows](docs/PUDU_T300_interfaz_v3.png)
 
-La captura muestra el programa desconectado, sin telemetría y con los botones bloqueados. El PDF explica el funcionamiento, los criterios de aceptación y el estado de las pruebas.
+La captura muestra el programa desconectado, sin telemetría y con los botones bloqueados. El PDF de seis páginas incluye el PNG nativo de 1402 × 958 píxeles, los criterios A01–A21 y el estado de las pruebas.
+
+### Nitidez en Windows
+
+El arranque configura Per-Monitor V2 antes de crear la ventana, cuando Windows lo permite. Se mantiene la escala del escritorio. Tk convierte los puntos de Segoe UI y la aplicación ajusta las dimensiones de referencia y el Canvas a los DPI de inicio. En la pantalla de 1920 × 1080 al 125 % el área cliente inicial es de 1400 × 919 píxeles. Al cambiar de monitor o de escala, vuelve a abrir la aplicación para recalcular la geometría. El cambio entre pantallas de distintos DPI durante una sesión queda pendiente de prueba.
 
 ## Preparación en Windows
 
@@ -24,12 +28,12 @@ py -m venv .venv
 .\.venv\Scripts\python.exe -B -m unittest discover -s tests -v
 ```
 
-Las 64 pruebas (42 anteriores y 22 de esta revisión) se ejecutan sin crear ventanas ni abrir sockets. Sustituyen el cliente MQTT en los casos de transporte y prescinden de la configuración privada. Las muestras solo existen en las pruebas.
+Las 74 pruebas (64 anteriores y 10 de presentación) se ejecutan sin crear ventanas ni abrir sockets. Sustituyen el cliente MQTT en los casos de transporte y prescinden de la configuración privada. Las muestras solo existen en las pruebas.
 
 Para revisar la ventana desconectada, el siguiente arranque omite la conexión automática. Deja sin pulsar «Conectar MQTT» durante la revisión.
 
 ```powershell
-.\.venv\Scripts\python.exe -B -c "from main import App, Config, tk; root=tk.Tk(); app=App(root, Config.load(use_local=False), autoconnect=False); root.mainloop()"
+.\.venv\Scripts\python.exe -B -c "from main import App, Config, create_root; root=create_root(); app=App(root, Config.load(use_local=False), autoconnect=False); root.mainloop()"
 ```
 
 ### Inicio normal en el aula

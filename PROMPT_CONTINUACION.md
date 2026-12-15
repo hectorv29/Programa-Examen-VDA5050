@@ -4,7 +4,7 @@ Trabaja en «Programa Examen VDA5050» con la interfaz V3 y los cambios locales 
 
 Lee AGENTS.md, README.md, todos los documentos de docs/ y el manual local de PUDU de 18 páginas. Aplica la secuencia del profesor. Revisa requisitos, contrato técnico y plan antes del código. Después ejecuta las pruebas aisladas y registra los resultados reales en checklist y bitácora.
 
-La tercera iteración conserva las 42 pruebas de la segunda y añade 22 de avisos y cancelación. Las 64 pasaron en Windows. Los dos archivos de Aules están en docs/SpecDriven_PUDU_T300.pdf y docs/PUDU_T300_interfaz_v3.png. El trabajo presencial de las fases 6 y 7 sigue pendiente. Mantén separadas implementación, verificación sin red y validación física.
+La cuarta iteración parte de 39d2432. Pasaron 74 pruebas en Windows (64 anteriores y 10 gráficas). Usa create_root() antes de App para conservar la gestión DPI, también en la revisión sin red descrita en README. Se midió el 125 % real en 1920 × 1080 y se probaron 100 % y 150 % dentro de Tk. Queda por contrastar el cambio entre pantallas físicas. Los archivos de Aules son docs/SpecDriven_PUDU_T300.pdf (seis páginas) y docs/PUDU_T300_interfaz_v3.png (1402 × 958). El trabajo presencial de las fases 6 y 7 sigue pendiente. Mantén separadas implementación, verificación sin red y validación física.
 
 El siguiente paso es contrastar con el alumno y el profesor la configuración real de la APK y muestras anonimizadas de connection, state y visualization. Verifica identidad, topics, permisos, hora UTC, secuencias, frecuencias, batería, modos, órdenes, seguridad y posición. El broker del aula es 10.10.70.180:1883. Los datos de identidad, topics y cabeceras distribuidos son provisionales. Guarda las claves privadas fuera de Git.
 

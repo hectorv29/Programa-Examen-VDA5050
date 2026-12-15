@@ -8,7 +8,13 @@
 
 Una pantalla en modo oscuro (grafito y azul), con tarjetas de conexión MQTT, conexión del robot, batería y modo de operación. Vista de posición 2D/3D y coordenadas X/Y/θ; panel lateral de órdenes, plataforma y diagnóstico. El botón de elevar es verde y el de descender rojo, con flechas y texto; los colores se atenúan cuando están bloqueados. El motivo del bloqueo se indica debajo. El rojo de descenso identifica la acción, no una parada de emergencia.
 
-La cuadrícula muestra únicamente coordenadas reales recibidas; no representa paredes ni obstáculos hasta importar el mapa. No hay simulación, navegación entre puntos ni misiones de carga y descarga en esta entrega. En Windows se han superado 64 pruebas aisladas y se ha revisado la interfaz desconectada. La validación física sigue pendiente.
+La cuadrícula muestra únicamente coordenadas reales recibidas. El mapa de instalaciones, la simulación, la navegación y las misiones de carga y descarga quedan fuera de esta entrega. En Windows se han superado 74 pruebas aisladas y se ha revisado la interfaz desconectada. La validación física sigue pendiente.
+
+### Renderizado de la V3 en Windows · R14 y R15
+
+Antes de crear la primera ventana, `create_root()` solicita Per-Monitor DPI Awareness V2 y respeta la política existente si el proceso ya está configurado. En sistemas antiguos se intenta usar los DPI del sistema. Se conserva el valor automático de `tk scaling`. Tk convierte los puntos de Segoe UI. Para la geometría de inicio y los elementos del Canvas se redondean los píxeles según la relación entre los DPI de Tk y 96. La ventana se limita al área de trabajo, reservando espacio para su marco. Si la altura útil es escasa, se reducen márgenes. El zoom y el dibujo del modelo mantienen las coordenadas en metros.
+
+Los símbolos de los mandos se dibujan como texto para conservar el contraste del estado deshabilitado. Los indicadores y ejes se trazan en el Canvas. Los iconos de cabecera y ventana se generan a su tamaño de destino. La escala se calcula al abrir la aplicación. La migración en caliente entre monitores con DPI distintos no está validada.
 
 ## Contrato de comunicación y recuperación
 
@@ -74,12 +80,17 @@ R13. El diálogo identifica la orden y requiere permiso explícito. Todo nuevo s
 | A16 | Solo una orden activa compatible permite confirmar una solicitud de cancelación, ligada al estado vigente. |
 | A17 | El cliente distingue espera, rechazo y cancelación confirmada por ID y cese de actividad. |
 | A18 | Una desconexión o un plazo vencido mantienen el bloqueo y nunca generan otra cancelación. |
+| A19 | En el portátil, la ventana detecta la resolución física y los DPI actuales sin virtualización a 96 DPI. |
+| A20 | A 96, 120 y 144 DPI se comprueban tamaño inicial, mínimo y maximizado, textos, controles, avisos y vistas 2D/3D sin red. |
+| A21 | El PNG conserva los píxeles de la ventana real sin datos de prueba. La imagen extraída del PDF coincide en dimensiones y píxeles RGB. |
 
 ## Evidencias y validación pendiente
 
 El 15/12/2026 se ejecutaron 10 pruebas originales y 32 nuevas en la segunda iteración en Windows con Python 3.15.0, Tk 9.0 y Paho 2.2.0. Se probaron en aislamiento los cortes, el orden temporal, los callbacks, la presentación del estado de órdenes, los bloqueos y la correlación de resultados. La captura V3 documenta A01 y se comprobó el cambio de vista de A10 sin conexión.
 
 La tercera iteración añade 22 casos y conserva las 42 pruebas anteriores. Resultado de la suite completa en Windows el 15/12/2026: 64/64 sin sockets. Se probaron el bloqueo manual, el cambio de orden o de modo durante el diálogo, el contrato de la p. 9, la correlación, el rechazo, la pérdida de conexión y la prevención de duplicados. Se revisó el aviso en los tres controles deshabilitados con MQTT desconectado. Las condiciones de cancelación son decisiones conservadoras del cliente pendientes de contraste con el firmware.
+
+La cuarta iteración conserva esas 64 pruebas y añade 10 de DPI y dibujo. Pasaron las 74 con sockets bloqueados. En Windows, Python 3.15.0 y Tk 9.0.4, la ventana pasó de 96 DPI virtualizados a 120 DPI reales. El escritorio pasó de 1536 × 864 lógicos a 1920 × 1080 visibles para Tk. La escala medida de Tk pasó de 1,33465 a 1,66831 píxeles por punto. Se comprobó el 125 % real y se reprodujeron 96 y 144 DPI dentro de Tk, con el área útil correspondiente. El PNG nativo y la imagen del PDF coinciden en los 1402 × 958 píxeles RGB.
 
 En el aula, cotejar primero la configuración del T300, la hora, las frecuencias y las lecturas. Solo el alumno con el profesor podrá validar A11 y las acciones en un equipo inmóvil, sin carga, con zona libre y parada física accesible. Registrar por separado aceptación local, respuesta del robot y movimiento observado. Los resultados físicos siguen pendientes en 04_CHECKLIST.md.
 
