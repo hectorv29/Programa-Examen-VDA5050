@@ -334,13 +334,16 @@ class ProtocolTest(unittest.TestCase):
         def load_private(text):
             with patch('builtins.open', side_effect=[StringIO(base), StringIO(text)]):
                 return Config.load()
-        self.assertFalse(load_private('').write_confirmed)
+        self.assertTrue(load_private('').write_confirmed)
+        self.assertFalse(load_private('[robot]\nwrite_confirmed = false').write_confirmed)
         with self.assertRaises(ValueError):
             load_private('[robot]\nwrite_confirmed = true')
-        private = base.replace('[robot]', '[robot]\nwrite_confirmed = true')
+        private = base
         self.assertTrue(load_private(private).write_confirmed)
-        for before, after in [('uuid_hex','sin_confirmar'), ('robot/state','robot/#'),
-                              ('robot/state','robot/connection'), ('75','nan')]:
+        for before, after in [('uuid_hex','sin_confirmar'),
+                              ('VDA/V2.0.0/T300/001/robot/state','VDA/V2.0.0/T300/001/robot/#'),
+                              ('VDA/V2.0.0/T300/001/robot/state','VDA/V2.0.0/T300/001/robot/connection'),
+                              ('75','nan')]:
             with self.assertRaises(ValueError):
                 load_private(private.replace(before,after))
 
@@ -360,7 +363,7 @@ class ProtocolTest(unittest.TestCase):
 
     def test_no_publication_with_provisional_profile(self):
         self.online()
-        self.m.cfg = Config.load(use_local=False)
+        self.m.cfg = replace(Config.load(use_local=False), write_confirmed=False)
         link = MQTTLink(self.m.cfg)
         link.client = Mock()
         self.assertTrue(self.m.guard())

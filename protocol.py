@@ -36,8 +36,7 @@ class Config:
         if use_local:
             local.read(root / 'config.local.ini', encoding='utf-8')
             c.read_dict(local)
-        # Una bandera aislada nunca debe habilitar los ejemplos distribuidos.
-        confirmed = local.getboolean('robot', 'write_confirmed', fallback=False)
+        confirmed = c.getboolean('robot', 'write_confirmed', fallback=False)
         if confirmed:
             required = {
                 'mqtt': ('host', 'port'),
@@ -45,10 +44,11 @@ class Config:
                           'empty_command_identity', 'drop_blocking', 'action_id_format'),
                 'topics': ('state', 'visualization', 'connection', 'instantActions'),
             }
-            if any(not local.get(section, k, fallback='').strip()
+            source = local if local.getboolean('robot', 'write_confirmed', fallback=False) else c
+            if any(not source.get(section, k, fallback='').strip()
                    for section, keys in required.items() for k in keys):
-                raise ValueError('Perfil privado de escritura incompleto')
-            if local['robot']['action_id_format'] != 'uuid_hex':
+                raise ValueError('Perfil de escritura incompleto')
+            if source['robot']['action_id_format'] != 'uuid_hex':
                 raise ValueError('Formato de actionId no admitido')
         m, r, t = c['mqtt'], c['robot'], c['topics']
         topics = {k: t[k] for k in ('state','visualization','connection','instantActions')}

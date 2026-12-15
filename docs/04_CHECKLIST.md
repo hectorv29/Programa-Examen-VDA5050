@@ -123,6 +123,7 @@ Implementado significa que existe código. La prueba local verifica lógica aisl
 - [x] Eliminada en `protocol.py` (`Telemetry.guard`) la restricción que bloqueaba el envío de órdenes cuando `safetyState.eStop == 'MANUAL'`. Se mantienen los bloqueos para `AUTOACK`, `REMOTE`, `fieldViolation=True`, valores inválidos/incompletos y `operatingMode != 'AUTOMATIC'`.
 - [x] Actualizada en `main.py` la etiqueta de parada de emergencia para `MANUAL` a `MANUAL · control en manual`.
 - [x] Actualizadas las pruebas en `tests/test_protocol.py` (`test_pudu_t300_prefixed_topics_and_firmware_header` y `test_safety`) y ejecutada la suite completa: **80/80 pruebas superadas** sin broker (`.\.venv\Scripts\python.exe -B -m unittest discover -s tests -v`).
+- [x] Habilitada la configuración operativa en `config.ini` (`VDA/V2.0.0/T300/001/robot/...`, `drop_blocking=HARD`, `write_confirmed=true`) y `protocol.py` para ejecución directa tras clonar el repositorio sin depender de `config.local.ini` (conservando credenciales y manual fuera de Git). Suite completa: **80/80 pruebas superadas**.
 - [x] `git diff --check` sin errores.
 
 La validación física en el aula sigue pendiente.
