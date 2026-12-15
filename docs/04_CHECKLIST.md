@@ -1,29 +1,39 @@
 # 04 · Checklist de desarrollo y pruebas
 
-## Implementación
+## Evidencias de la primera versión
 
-- [x] Especificaciones del problema y diseño de pantalla.
-- [x] Documento spec-driven y plan.
-- [x] Broker 10.10.70.180:1883 configurable.
-- [x] Topics e identidad configurables.
-- [x] Cliente MQTT y reconexión programados (integración pendiente).
-- [x] Indicadores independientes MQTT/robot.
-- [x] Lectura batería, modo, orden, seguridad y pose.
-- [x] Flechas para `pick` y `drop` con confirmación.
-- [x] Seguimiento de `actionId`; timeout y ausencia de reenvío automático.
-- [x] Cuadrícula 2D/3D, zoom, centrado y orientación.
-- [x] UI oscura y diagnóstico.
-- [x] Revisión visual v2: grafito, azul, estados diferenciados, cabecera sin referencias académicas y comprobación de vistas en pantalla virtual.
-- [x] Revisión visual v3: elevar en verde y descender en rojo; tonos atenuados cuando el control está bloqueado.
-- [x] Pruebas unitarias locales (10/10) y compilación Python.
-- [x] Apertura de UI desconectada y cambio 2D/3D sin hardware.
-- [ ] Instalar dependencia Paho en el portátil de clase.
-- [ ] Inicializar Git en carpeta del alumno y crear repositorio privado en GitHub.
+- [x] Requisitos, contrato, plan y diseño V3. Apertura y vistas en pantalla virtual registradas en la bitácora.
+- [x] Comprobados en Windows Python 3.15.0, Tk 9.0, Paho MQTT 2.2.0 y 10/10 pruebas iniciales.
+- [x] Primer commit 3447fa3 y repositorio privado de GitHub comprobados.
+- [x] Manual y configuración privada excluidos de Git.
+- [x] Auditoría local. Se reprodujeron recuperación de datos anteriores, demora en cola, falso reposo y autorización con avisos activos.
+
+## Segunda iteración
+
+Implementado significa que existe código. La prueba local verifica lógica aislada o presentación. Solo la comprobación presencial valida el comportamiento del T300.
+
+| Requisito | Implementación | Verificación local de la revisión | Validación física |
+|---|---|---|---|
+| R01–R02 MQTT y presencia | Implementado | CONNACK, SUBACK, rechazo parcial, pérdidas y recuperación aislados | Pendiente |
+| R03–R04 Batería y modo | Implementado | Valores inválidos, carga y modos bloqueantes comprobados | Pendiente |
+| R05 Órdenes | Implementado | Actividad, estado incompleto y resultados por ID comprobados | Pendiente |
+| R06 y R09 Coordenadas y vista | Implementado | Inicialización, ángulo, orden temporal y ventana V3 revisados | Pendiente |
+| R07–R08 Plataforma | Implementado en solo lectura por defecto | Formato, permisos, cancelación, envío a doble local e incertidumbre comprobados | Pendiente |
+| R10 Robustez | Implementado | Caducidad, mensajes retenidos, duplicados, JSON incorrecto y cola saturada comprobados | Pendiente |
+
+- [x] 42/42 pruebas aisladas superadas en Windows el 15/12/2026 (10 originales y 32 nuevas). Compilación en memoria de los cuatro módulos y el archivo de pruebas.
+- [x] A01 y A10 comprobados en Windows sin red, con los botones bloqueados y cambio de vista 2D/3D. A02–A09 y A12–A14 disponen de comprobaciones locales de lógica. A11 requiere supervisión presencial.
+- [x] Captura real de la V3 desconectada, con perfil provisional, sin valores de demostración.
+- [x] PDF de cuatro páginas revisado con la captura V3, la tabla del perfil y los criterios A01–A14.
+- [x] Revisión de Git, credenciales vacías y exclusiones del manual y la configuración privada. Sin commit ni push.
 
 ## Validación física en el aula (no realizada)
 
 | Prueba | Resultado esperado | Resultado real |
 |---|---|---|
+| Configuración | APK, fabricante, serie, exclusividad de topics y acceso autorizados | Pendiente |
+| Tiempo y formato | Reloj UTC, headerId, cadencia de cada topic y escala de batería contrastados | Pendiente |
+| Perfil de escritura | Revisar p. 10, identidad, versión, hora, UUID, blockingType y respuesta por ID sin probar variantes | Pendiente |
 | TCP 1883 | Puerto accesible desde red aula | Pendiente |
 | MQTT | CONNACK y SUBACK correctos | Pendiente |
 | Robot | Heartbeat ONLINE de identidad correcta | Pendiente |
@@ -35,7 +45,7 @@
 | Elevar | Un pick, subida física y resultado confirmado | Pendiente |
 | Descender | Un drop, bajada física y resultado confirmado | Pendiente |
 | Conexión perdida | Bloqueo, sin reenvío; datos no vigentes no se muestran como actuales | Pendiente |
-| Reconexión | Se recupera lectura; no se ordena nada por sí solo | Pendiente |
+| Reconexión | Se exige ONLINE y telemetría posterior, sin reenvíos | Pendiente |
 
 No provocar condiciones de peligro para probar bloqueos. Verificar los casos peligrosos con las pruebas unitarias y con procedimientos autorizados por el profesor. El control de seguridad real corresponde al robot.
 

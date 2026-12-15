@@ -19,12 +19,20 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 | R04 | Modo | Mostrar MANUAL o AUTOMATIC y otros modos si llegan. |
 | R05 | Ejecución | Mostrar orden, último nodo, actividad y estado de acciones. |
 | R06 | Coordenadas | Mostrar X, Y y theta reales; no mostrar pose no inicializada como válida. |
-| R07 | Elevación | Flecha arriba que ejecuta la acción `pick`. |
-| R08 | Descenso | Flecha abajo que ejecuta la acción `drop`. |
+| R07 | Elevación | Flecha arriba que solicita `pick` y comprueba el resultado por `actionId`. |
+| R08 | Descenso | Flecha abajo que solicita `drop` y comprueba el resultado por `actionId`. |
 | R09 | Vista | Cuadrícula 2D y proyección 3D con modelo esquemático del T300. |
 | R10 | Robustez | UI sin bloqueo por red, reconexión, datos caducados y errores visibles; ninguna acción automática. |
 
-## Ideas de interfaz
+## Condiciones de aceptación tras la auditoría del 15/12/2026
+
+- R01–R02. Distinguir conexión MQTT, permisos por topic y presencia del equipo asignado. Cada recuperación exige un ONLINE vigente y telemetría posterior.
+- R03–R06. Mostrar solo datos reales y vigentes. Indicar actividad desconocida ante estados incompletos. Comparar la batería reportada con la escala configurada en la APK y verificar la orientación del mapa.
+- R07–R08. Arrancar en solo lectura con la configuración distribuida. Exigir perfil y destinatario confirmados en privado, estado completo, robot automático e inmóvil, sin pausa, carga eléctrica, tareas ni errores activos, seguridad confirmada y permiso humano vigente. No repetir acciones ni deducir ejecución de la publicación.
+- R09–R10. Conservar la V3. Una pérdida de señal, datos contradictorios o una cola atrasada no deben autorizar el control. Identificar fallos de conexión y mantener bloqueado un resultado incierto.
+- Implementación, prueba local y validación física se registran por separado en 04_CHECKLIST.md. Las maniobras solo se validan en aula con el profesor.
+
+## Interfaz V3
 
 ```text
 ┌───────────────────────────────────────────────────────────┐
@@ -42,7 +50,9 @@ Desarrollar una interfaz de escritorio en Python que permita supervisar y actuar
 └────────────────────────────────────────────┴─────────────┘
 ```
 
-Paleta: fondo `#0C1421`, paneles `#162337`, acento azul `#316EA8`; verde para conexión confirmada, ámbar para espera/bloqueo. Tipografía Segoe UI. Ventana principal única y adaptación a portátiles. Referencia visual: [PUDU T300 con elevación](https://www.pudurobotics.com/es/products/pudut300) (sección de producto y fotos del modelo). Dimensiones del fabricante 835 × 500 × 1350 mm; la versión WTIDL1 declara elevación de 60 mm. El modelo visual incluye base rectangular, plataforma, mástil y cabezal. Es una representación aproximada, no un CAD ni un cálculo de colisiones.
+Paleta: fondo `#111318`, paneles `#1B1E25`, acento azul `#3466D6`; verde para conexión confirmada, ámbar para espera/bloqueo. En V3, elevar es verde y descender rojo, con tonos atenuados durante el bloqueo. Se conserva la distribución y la tipografía Segoe UI. Ventana principal única y adaptación a portátiles. Referencia visual: [PUDU T300 con elevación](https://www.pudurobotics.com/es/products/pudut300) (sección de producto y fotos del modelo). Dimensiones del fabricante 835 × 500 × 1350 mm; la versión WTIDL1 declara elevación de 60 mm. El modelo visual incluye base rectangular, plataforma, mástil y cabezal. Es una representación aproximada, no un CAD ni un cálculo de colisiones.
+
+La captura de Aules muestra el perfil provisional en solo lectura y la ventana desconectada. La revisión local en Windows se realizó a 1536 × 864 puntos lógicos, con ventana de 1120 × 735 y tamaño mínimo de 910 × 710. La validación presencial de R01–R10 sigue abierta.
 
 ## Fuera de alcance en esta entrega
 

@@ -10,15 +10,23 @@
 | 15/12/2026 | Compilación y prueba de arranque de la ventana con pantalla virtual, tamaño mínimo y cambio a 3D. | Correcta apertura; flechas deshabilitadas sin conexión. Inspección visual de ventana y renderizado de ambas vistas con una pose de prueba aislada, no incluida en la aplicación. |
 | 15/12/2026 | Intento de instalar Paho en el entorno de ejecución. | No disponible en su índice de paquetes. No se ha probado la comunicación real. |
 | 15/12/2026 | Revisión visual v2: paleta grafito y azul, cabecera, indicadores de estado, botones inactivos y cuadrícula; eliminado el pie académico. | main.py y map_view.py. Compilación, 10 pruebas unitarias y revisión visual en pantalla virtual (2D/3D, desconectado). Sin cambios en MQTT ni en el protocolo. |
-
 | 15/12/2026 | Revisión visual v3: colores semánticos verde/rojo para plataforma, atenuados cuando no está disponible. | main.py, spec-driven y checklist actualizados; 10/10 pruebas unitarias, compilación, apertura y cambio 2D/3D verificados; captura real desconectada. Sin cambios en comunicación ni validaciones. |
+| 15/12/2026 | Auditoría posterior en Windows. | Python 3.15.0, Tk 9.0, Paho 2.2.0 y 10/10 pruebas. GitHub privado y master coincidente con 3447fa3. Sin acceso al broker. |
+| 15/12/2026 | Casos aislados de auditoría. | Se reprodujeron reutilización de estado al recuperar ONLINE, pérdida sin marcar incertidumbre, antigüedad incorrecta en cola, cambios de modo pendientes, falso reposo, avisos permisivos y retroceso de mensajes. La p. 10 omite blockingType en drop. |
+| 15/12/2026 | Revisión previa de docs/01 a 05. | Contrato de recuperación y de escritura, prioridades, criterios y evidencias separados antes de cambiar código. |
+| 15/12/2026 | Correcciones en protocol.py, mqtt_link.py, main.py y config.ini. | Perfil provisional de solo lectura, revisión por topic y tiempo, recuperación con datos nuevos, diagnóstico, seguimiento por ID y autorización ligada a la acción. Se conserva la V3. |
+| 15/12/2026 | Ampliación de tests/test_protocol.py. | Primera ejecución ampliada de 38 casos con un fallo y un error de preparación. Se renovó el heartbeat en la prueba de caducidad independiente y se cambió la configuración temporal a lectura en memoria. Después pasaron 38/38. |
+| 15/12/2026 | Revisión de casos límite y prueba final. | Se añadieron cuatro casos sobre cabeceras contradictorias, acción pendiente, reconexión y pérdida del transporte. Pasaron 42/42 (10 originales y 32 nuevas) con sockets bloqueados. Compilación en memoria correcta de los cuatro módulos y el archivo de pruebas. |
+| 15/12/2026 | Interfaz en Windows y captura PUDU_T300_interfaz_v3.png. | Pantalla de 1536 × 864 puntos lógicos. Ventana de 1120 × 735, mínimo 910 × 710 y vistas 2D/3D. Se ajustó la posición inicial para evitar la barra de tareas. Captura final de 1402 × 959 píxeles sin telemetría y con ambas flechas bloqueadas. |
+| 15/12/2026 | Actualización de README, PROMPT_CONTINUACION, docs/01 a 05 y SpecDriven_PUDU_T300.pdf. | Cuatro páginas renderizadas y revisadas, con captura y criterios A01–A14. Se ajustó la compresión del PDF para que Git lo trate como binario. Sin cambios en dependencias, sin acceso al broker y sin maniobras. |
+| 15/12/2026 | Revisión de Git. | Se comprobaron los 14 archivos de la revisión. El manual y config.local.ini quedan excluidos. Credenciales vacías en la configuración distribuida. Commit y push aplazados para revisión del alumno. |
 
 ## Pendiente antes de entregar como validado
 
-- Ejecutar en Windows/VS Code, instalar Paho y confirmar conexión y topics reales con el profesor.
+- Confirmar conexión y topics reales con el profesor.
 - Contrastar perfil de escritura (version, timeStamp/timestamp, fabricante/serie), frecuencia de mensajes, estados de seguridad y respuesta por actionId.
 - Probar elevación y descenso físicamente, sin carga y en zona segura, bajo supervisión del profesor.
-- Crear el repositorio Git/GitHub del alumno y actualizar esta bitácora con las pruebas efectivamente realizadas.
+- Actualizar esta bitácora con las pruebas efectivamente realizadas.
 - Cuando exista el mapa, añadirlo en otra fase.
 
 ## Plantilla para nuevas entradas

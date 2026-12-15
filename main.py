@@ -1,10 +1,11 @@
 """Programa de examen VDA5050 · interfaz de control de un PUDU T300 real."""
 import datetime
+import json
 import math
 import tkinter as tk
-from tkinter import messagebox, ttk
+from tkinter import messagebox
 from queue import Empty
-from protocol import Config, Telemetry, number, obj, records
+from protocol import Config, Telemetry, number, obj, records, error_text
 from mqtt_link import MQTTLink
 from map_view import MapView
 
@@ -31,13 +32,24 @@ def button(parent,text,command,primary=False):
 
 
 class App:
-    def __init__(self, root, cfg):
+    def __init__(self, root, cfg, *, autoconnect=True):
         self.root,self.cfg=root,cfg
         self.model=Telemetry(cfg); self.link=MQTTLink(cfg)
         self.last_logs={}; self.last_errors=None
-        root.title('PUDU T300 | Control VDA5050'); root.geometry('1120x735'); root.minsize(910,710); root.configure(bg=BG)
+        root.title('PUDU T300 | Control VDA5050')
+        # Reservar el marco y la barra de tareas en la pantalla del portátil.
+        x = max(0, (root.winfo_screenwidth() - 1120) // 2)
+        y = max(0, (root.winfo_screenheight() - 735 - 90) // 2)
+        root.geometry(f'1120x735+{x}+{y}')
+        root.minsize(910,710)
+        root.configure(bg=BG)
         root.protocol('WM_DELETE_WINDOW',self.close)
-        self.build(); self.refresh(); self.connect(); self.poll()
+        self.build()
+        if autoconnect:
+            self.connect()
+        else:
+            self.model.broker_note = 'Sin sesión MQTT'
+        self.poll()
 
     def card(self,parent,title):
         frame=tk.Frame(parent,bg=PANEL,highlightbackground=BORDER,highlightthickness=1)
@@ -59,7 +71,10 @@ class App:
         self.connect_btn=button(head,'Conectar MQTT',self.toggle,True); self.connect_btn.configure(highlightbackground=BG); self.connect_btn.pack(side='right')
         endpoint=tk.Frame(head,bg=BG); endpoint.pack(side='right',padx=16)
         label(endpoint,f'{self.cfg.host}:{self.cfg.port}',11,TEXT,BG,bold=True).pack(anchor='e')
-        label(endpoint,f'{self.cfg.manufacturer} / {self.cfg.serial}',9,MUTED,BG).pack(anchor='e')
+        identity = f'{self.cfg.manufacturer} / {self.cfg.serial}'
+        if not self.cfg.write_confirmed:
+            identity = 'Perfil provisional · Solo lectura'
+        label(endpoint,identity,9,MUTED,BG).pack(anchor='e')
         cards=tk.Frame(r,bg=BG); cards.pack(fill='x',padx=20)
         self.values={}; self.subs={}; self.dots={}
         for i,(key,title) in enumerate((('mqtt','BROKER MQTT'),('robot','CONEXIÓN ROBOT'),('battery','BATERÍA'),('mode','MODO DE OPERACIÓN'))):
@@ -124,11 +139,11 @@ class App:
 
     def toggle(self):
         if self.link.client is not None:
-            self.link.stop(); self.model.reset_link('Desconectado por el usuario'); self.log_event('Desconexión manual')
+            self.link.stop(); self.model.reset_link('Sin sesión MQTT'); self.log_event('Desconexión manual')
         else: self.connect()
         self.refresh()
 
-    def poll(self):
+    def drain(self):
         for _ in range(300):
             try: gen,kind,*args=self.link.events.get_nowait()
             except Empty: break
@@ -137,12 +152,29 @@ class App:
                 self.model.reset_link(args[0]); self.model.mqtt=True; self.log_event(args[0])
             elif kind=='down': self.model.reset_link(args[0]); self.log_event(args[0])
             elif kind=='sub':
-                self.model.subscribed=args[0]; self.log_event('Suscripciones confirmadas' if args[0] else 'Suscripción rechazada')
+                self.model.subscribed, self.model.broker_note = args
+                if not self.model.subscribed:
+                    self.model.lost()
+                self.log_event(self.model.broker_note)
+            elif kind=='overflow':
+                self.link.stop()
+                self.model.reset_link('Cola saturada · vuelve a conectar')
+                self.log_event(self.model.broker_note)
+                break
             elif kind=='data':
-                issue=self.model.accept(*args)
-                if issue: self.log_event(issue+' · '+args[0])
-            elif kind=='log': self.log_event(args[0])
-        self.model.tick(); self.refresh(); self.root.after(200,self.poll)
+                topic, raw, retained, received = args
+                try:
+                    data = json.loads(raw.decode('utf-8'))
+                except (ValueError, RecursionError):
+                    data = None
+                issue = self.model.accept(topic, data, retained, received)
+                if issue: self.log_event(issue + ' · ' + topic)
+        self.model.tick()
+
+    def poll(self):
+        self.drain()
+        self.refresh()
+        self.root.after(200,self.poll)
 
     def value(self,key,text,sub,color=TEXT):
         self.values[key].configure(text=text,fg=TEXT); self.subs[key].configure(text=sub)
@@ -151,7 +183,7 @@ class App:
     def refresh(self):
         m=self.model; s=m.state if m.state_fresh else {}; b=obj(s.get('batteryState'))
         self.connect_btn.configure(text='Desconectar' if self.link.client is not None else 'Conectar MQTT')
-        self.value('mqtt','Conectado' if m.mqtt else ('Conectando' if self.link.client is not None else 'Desconectado'),m.broker_note if not m.mqtt else ('Suscrito a telemetría' if m.subscribed else 'Esperando suscripciones'),GREEN if m.mqtt else (AMBER if self.link.client is not None else MUTED))
+        self.value('mqtt','Conectado' if m.mqtt else ('Conectando' if self.link.client is not None else 'Desconectado'),m.broker_note,GREEN if m.mqtt else (AMBER if self.link.client is not None else MUTED))
         robot='Online' if m.robot_online else ('Offline' if m.connection in ('OFFLINE','CONNECTIONBROKEN') else 'Sin confirmar')
         self.value('robot',robot,('Heartbeat: '+str(int(m.clock()-m.connection_at))+' s') if m.robot_online else 'Sin heartbeat ONLINE reciente',GREEN if m.robot_online else (RED if robot=='Offline' else MUTED))
         charge=b.get('batteryCharge'); charging=b.get('charging')
@@ -161,7 +193,8 @@ class App:
         self.order.configure(text=m.order_status())
         self.order_detail.configure(text='Orden: '+str(s.get('orderId') or '—')+'\nÚltimo nodo: '+str(s.get('lastNodeId') or '—'))
         f=obj(s.get('forkState')).get('forkHeight'); self.fork.configure(text='Altura reportada: '+(str(f)+' (valor bruto)' if number(f) else '—'))
-        guard=m.guard(); self.guard_label.configure(text=guard or 'Disponible · confirma zona despejada',fg=AMBER if guard else GREEN)
+        guard=m.guard() if self.link.events.empty() else 'Actualizando telemetría'
+        self.guard_label.configure(text=guard or 'Disponible · confirma zona despejada',fg=AMBER if guard else GREEN)
         for kind,btn in (('pick',self.up),('drop',self.down)):
             normal,active,blocked,blocked_text,blocked_border=LIFT_STYLES[kind]
             btn.configure(state='disabled' if guard else 'normal',
@@ -173,13 +206,15 @@ class App:
         show=bool(m.pending and m.pending['uncertain'])
         if show and not self.resolve.winfo_manager(): self.resolve.pack(fill='x',padx=13,pady=(0,8))
         if not show and self.resolve.winfo_manager(): self.resolve.pack_forget()
-        self.resolve.configure(state='normal' if show and not m.guard(ignore_pending=True) else 'disabled')
+        can_resolve = show and self.link.events.empty() and not m.guard(ignore_pending=True)
+        self.resolve.configure(state='normal' if can_resolve else 'disabled')
         safety=obj(s.get('safetyState')); errors=records(s.get('errors'))
-        self.safety.configure(text='E-stop: '+str(safety.get('eStop','—'))+'  |  Campo: '+('Ocupado' if safety.get('fieldViolation') is True else 'Libre' if safety.get('fieldViolation') is False else '—')+'\nErrores: '+(str(len(errors)) if s else '—'))
+        complete = isinstance(s.get('errors'),list) and len(errors)==len(s['errors'])
+        self.safety.configure(text='E-stop: '+str(safety.get('eStop','—'))+'  |  Campo: '+('Ocupado' if safety.get('fieldViolation') is True else 'Libre' if safety.get('fieldViolation') is False else '—')+'\nErrores: '+(str(len(errors)) if complete else '—'))
         fingerprint=repr(errors) if s else None
         if fingerprint!=self.last_errors:
             self.last_errors=fingerprint
-            for e in errors: self.log_event('Robot: '+str(e.get('errorType','?'))+' · '+str(e.get('errorDescription',e.get('errorLevel',''))))
+            for e in errors: self.log_event('Robot: '+error_text(e))
         p=m.pose
         if m.position_live:
             self.coords.configure(text=f"X {p['x']:.3f} m     Y {p['y']:.3f} m     θ {math.degrees(p['theta']):.1f}°")
@@ -192,23 +227,40 @@ class App:
         self.map_info.configure(text=note+'\nCuadrícula de coordenadas · plano de instalaciones pendiente de importar.')
 
     def send(self,kind):
-        if self.model.guard(): return
-        verb='elevar' if kind=='pick' else 'descender'
-        if not messagebox.askyesno('Confirmar acción real',f'Vas a {verb} la plataforma del robot real.\n\nComprueba que la zona esté despejada, la carga sea segura y el profesor autorice la maniobra.\n¿Enviar la orden?',parent=self.root,default='no'): return
+        self.drain()
+        self.refresh()
+        if self.model.guard() or not self.link.events.empty(): return
+        token = self.model.confirmation(kind)
+        verb = 'elevar' if kind == 'pick' else 'descender'
+        text = (f'Vas a {verb} la plataforma de {self.cfg.manufacturer} / {self.cfg.serial}.\n\n'
+                'Comprueba que la zona esté despejada, la carga sea segura y el profesor autorice la maniobra.\n'
+                '¿Enviar la orden?')
+        if not messagebox.askyesno('Confirmar acción real', text, parent=self.root, default='no'):
+            return
+        self.drain()
         try:
-            payload=self.model.begin(kind)
-            try: self.link.publish(payload)
-            except Exception:
-                self.model.pending['uncertain']=True; self.model.last_action='Envío no confirmado · revisar robot físicamente'; raise
-            self.log_event('Orden '+kind+' enviada · ID '+payload['actions'][0]['actionId'][:12])
-        except Exception as e: self.log_event(str(e)); messagebox.showwarning('Acción no confirmada',str(e),parent=self.root)
+            aid = self.link.publish(self.model, kind, token)
+            self.log_event('Paho aceptó ' + kind + ' · pendiente de resultado · ID ' + aid)
+        except Exception as e:
+            self.log_event(str(e))
+            messagebox.showwarning('Acción no confirmada', str(e), parent=self.root)
         self.refresh()
 
     def resolve_action(self):
-        if not self.model.pending or not self.model.pending['uncertain'] or self.model.guard(ignore_pending=True): return
+        self.drain()
+        pending = self.model.pending
+        if not pending or not pending['uncertain'] or self.model.guard(ignore_pending=True): return
+        token = self.model.confirmation('review')
         if messagebox.askyesno('Confirmar revisión','¿Has comprobado físicamente que la acción anterior terminó o no llegó a ejecutarse y que es seguro continuar?',default='no',parent=self.root):
-            if self.model.guard(ignore_pending=True): return
-            self.model.pending=None; self.model.last_action='Incidencia revisada por operador'; self.log_event(self.model.last_action); self.refresh()
+            self.drain()
+            if (self.model.pending is not pending or not self.model.confirmed(token, 'review')
+                    or not self.link.events.empty() or self.model.guard(ignore_pending=True)):
+                self.log_event('Revisión cancelada · comprueba el estado actual')
+            else:
+                self.model.pending = None
+                self.model.last_action = 'Incidencia revisada por operador'
+                self.log_event(self.model.last_action)
+            self.refresh()
 
     def close(self):
         self.link.stop(); self.root.destroy()

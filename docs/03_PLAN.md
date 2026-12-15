@@ -1,14 +1,19 @@
 # 03 · Plan de programación
 
-1. **Definir alcance**: traducir enunciado a requisitos R01–R10, delimitar extras y recopilar referencias del manual.
-2. **Definir contrato**: topics, identidad, campos de lectura, payload de acciones, caducidad y protección del control.
-3. **Preparar proyecto**: configuración, dependencias, separación en cuatro módulos, exclusiones de Git.
-4. **Implementar telemetría**: callbacks MQTT, cola de eventos, lectura de estado, heartbeat y pose, reconexión.
-5. **Implementar plataforma**: `pick`/`drop`, confirmación humana, bloqueo de acciones simultáneas y seguimiento por actionId.
-6. **Implementar interfaz**: paneles oscuros, indicadores, coordenadas, diagnóstico, vistas 2D/3D y modelo esquemático.
-7. **Verificar sin hardware**: pruebas unitarias, compilación y apertura de UI desconectada. No crear un modo de simulación para la aplicación.
-8. **Versionar**: primer commit y publicación privada desde VS Code por parte del alumno.
-9. **Validar en aula**: confirmar configuración, instalar Paho, probar lectura, seguridad y acciones bajo supervisión, registrar resultados y corregir incompatibilidades del firmware.
-10. **Extras (otra fase)**: importar mapa real; después movimiento entre puntos y misiones si se solicitan.
+## Punto de partida · 15/12/2026
 
-No avanzar a navegación hasta completar las pruebas de la plataforma y contar con el mapa del aula.
+Primera versión realizada. Requisitos R01–R10, contrato, cuatro módulos, UI V3 y 10 pruebas del modelo. Entorno Windows con Paho y repositorio privado comprobados. Auditoría local completada. Queda pendiente toda validación de hardware.
+
+## Segunda iteración · orden de trabajo
+
+| Fase | Trabajo | Criterio de cierre | Estado |
+|---|---|---|---|
+| 1 | Revisar especificaciones, contrato, plan, checklist y bitácora | Distinguir hipótesis y hechos de la auditoría | Documentado |
+| 2 | Corregir MQTT, telemetría y permisos | A01–A02, A08–A09 y A12–A14 sin datos reutilizados | Implementado y probado localmente |
+| 3 | Revisar lecturas, acciones y diagnóstico | A03–A07 con perfil PUDU provisional bloqueado | Lógica local revisada, contraste físico pendiente |
+| 4 | Ampliar pruebas y verificar V3 en Windows sin red | Pruebas aisladas, sintaxis y A10 comprobados | 42/42, sintaxis y vistas correctas |
+| 5 | Actualizar documentación, PDF, captura y revisar Git | Evidencias locales, archivos de Aules coherentes y sin secretos | PDF y PNG revisados. Cambios locales para revisión |
+| 6 | Contrastar configuración y validar lectura en aula | Registrar frecuencias, identidad, permisos y datos reales | Pendiente de aula |
+| 7 | Validar plataforma con el profesor | A06–A09 y A11 con evidencias físicas y actionId | Pendiente de aula |
+
+Si el firmware difiere, revisar primero el contrato, adaptar solo lo confirmado, repetir las pruebas y anotar resultados. Mapa, rutas y misiones quedan aplazados hasta petición explícita.
