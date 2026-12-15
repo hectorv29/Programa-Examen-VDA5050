@@ -1,0 +1,9 @@
+# Prompt para Codex o Antigravity (VS Code)
+
+Trabaja en la carpeta abierta «Programa Examen VDA5050». Ya contiene una primera versión en Python, las especificaciones del problema, los documentos spec-driven, el plan, la checklist, la bitácora y el manual VDA5050 del PUDU. Lee primero `AGENTS.md`, `README.md`, `docs/01_ESPECIFICACIONES.md`, `docs/02_SPEC_DRIVEN.md` y el manual `VDA5050 Instruction Manual.pdf`, especialmente las páginas 2, 10, 13, 17 y 18.
+
+El objetivo es una aplicación sencilla, bien acabada y fiable para el examen: PUDU T300 real a través de MQTT 10.10.70.180:1883. La aplicación debe leer batería, modo manual/automático, ejecución de órdenes, coordenadas y conexión; permitir elevar y descender la plataforma con dos flechas; y mostrar una cuadrícula 2D/3D con una representación reconocible del T300. No simules el robot ni añadas navegación hasta que aporte el mapa físico. No inventes datos, topics ni credenciales.
+
+Antes de tocar código, analiza lo que ya hay y revisa el plan y checklist. Ejecuta las pruebas unitarias locales y revisa la interfaz sin broker. Si detectas fallos, corrígelos sin complicar la estructura ni eliminar comprobaciones de seguridad. No publiques órdenes reales para probar. Comprueba el perfil MQTT con los mensajes reales que yo aporte. No pruebes combinaciones de comandos físicamente ni repitas órdenes automáticamente. Si no se puede validar una función con hardware, márcala como pendiente.
+
+Al terminar, actualiza el plan si procede, la checklist y la bitácora con los archivos modificados, resultados reales, fallos y próximos pasos. Ayúdame a inicializar Git en esta carpeta y publicar un repositorio privado si aún no está creado, sin subir el manual ni la configuración local. Mantén todo documentado y en español. Prioriza funcionamiento y sencillez sobre añadir funciones. 
